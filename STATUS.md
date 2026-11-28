@@ -10,12 +10,12 @@ _Last updated: 2026-11-28 by Leoht Master. Update this file in every PR that mov
 merged to `main` (2026-11-28, Keith's "do merge"): PR #4 scanner, metadata and catalog index (ADR-0006 accepted);
 PR #5 thumbnails, the CLI (`docs/cli.md`), the no-network test and the HEIC trial check; PR #6 volume tests and first
 FR-FND-07 baselines. Still to do in Phase 1: file watching (FR-LIB-02) and the Gt-LIB trial (planned, not built).
-G0a trademark remains open. Progress notes: `docs/process/narratives/phase-1-scanner-and-index.md`.
+G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes: `docs/process/narratives/phase-1-scanner-and-index.md`.
 
 ## Phases
 | Phase | Scope (from LEOHT_PLAN.md) | State |
 |-------|----------------------------|-------|
-| 0 | Repo structure, data model, ADRs, CI skeleton, test harness, quality standards | **Done** (PRs #1–#3 merged; G0a trademark still open) |
+| 0 | Repo structure, data model, ADRs, CI skeleton, test harness, quality standards | **Done** (PRs #1–#3 merged; G0a cleared 2026-11-28 as a working name) |
 | 1 | Scanner & index, JPEG/PNG/HEIC/RAW, EXIF, thumbnails, SQLite + watch, CLI demo, volume tests 1k–10k | **In progress** (part one merged: PRs #4–#6; watch and Gt-LIB trial still to do) |
 | 2 | Viewer & grid UI (egui) | Not started |
 | 3 | Non-destructive edit engine | Not started |
@@ -26,8 +26,8 @@ G0a trademark remains open. Progress notes: `docs/process/narratives/phase-1-sca
 ## Human gates (Keith)
 | Gate | State |
 |------|-------|
-| Trademark clearance for "Leoht" (USPTO, EUIPO, domains, common-law) | **Open** — repo was made public anyway at Keith's direction; the name may still change |
-| Create public repo `spacefilm900/leoht`, enable CodeRabbit, set branch protection | Repo created (public) with Keith's approval while clearance is pending; CodeRabbit active; branch protection requiring `CI OK` is set |
+| Trademark clearance for "Leoht" as a working name (G0a) | **Cleared by Keith 2026-11-28** as a working name. His initial check found only two global matches, a very small Florida candle business and a small UK solar panel installer, which he judged low risk for software. This is not a commercial trademark clearance (that remains under G-commercial) and does not authorise publishing a trial binary. |
+| Create public repo `spacefilm900/leoht`, enable CodeRabbit, set branch protection | **Done** (2026-11-26, while G0a was still open; G0a has since been cleared). CodeRabbit active; branch protection requiring `CI OK` is set |
 | `CLEAN_ROOM.md` rule 6 wording (recorded public-repo exception) | **Confirmed by Keith 2026-11-27** |
 | Plan principle 2 and Phase 3 aligned with ADR-0002 (sidecar canonical, DB index only) | **Done**, approved by Keith 2026-11-27 |
 | ADR-0006: library layout and scanning rules (cache outside the library, `leoht-library.json`, hidden files and symlinks skipped) | **Accepted by Keith 2026-11-28** |
@@ -59,7 +59,7 @@ G0a trademark remains open. Progress notes: `docs/process/narratives/phase-1-sca
 ## Risks
 * CodeRabbit's 28 first-review comments on PR #1 are triaged and fixed (Keith approved 2026-11-27). CodeRabbit skipped re-review of the later pushes, so run a manual review request if needed.
 * HEIC pure-Rust crates are weeks old (maintenance/correctness risk).
-* Name may fail trademark clearance → rename cost grows once the repo is public.
+* Residual name risk: G0a is cleared for "Leoht" as a working name only. Two small non-software uses were found; a commercial/paid release still needs the G-commercial lawyer review (ADR-0005).
 
 ## Metrics (filled in from Phase 1)
 First baselines (`perf/baselines.json`) from `Volume` run [46125712164](https://github.com/spacefilm900/leoht/actions/runs/46125712164),

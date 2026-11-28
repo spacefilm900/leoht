@@ -63,6 +63,7 @@ fake a pass").
 * Cache outside the library (rejected: a hidden `.leoht/` folder inside it), see ADR-0006 (accepted by Keith 2026-11-28).
 * `.leohtignore` from Phase 0 retired in favour of a visible `leoht-library.json` (FR-LIB-03 asks for a visible file).
 * HEIC is detected and its EXIF read; nothing decodes HEIC (SQ-1, G-legal).
+* G0a: Keith cleared "Leoht" as a working name on 2026-11-28. His initial check found only two global matches, a very small Florida candle business and a small UK solar panel installer, which he judged low risk for software. This is not a commercial trademark clearance (that remains under G-commercial) and does not authorise publishing a trial binary; a trial still needs the trial build and Keith's sign-off.
 
 ## What worked
 * Generating every fixture from code: deterministic, nothing to license, and the golden JSON makes extraction drift visible.
