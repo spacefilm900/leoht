@@ -92,8 +92,33 @@ finds the text clear.
 
 #### macOS arm64 rehearsal (CI)
 
-_Pending: recorded below from the `Trial build` workflow run on this PR (job summary and the `leoht-trial-macos-arm64`
-artifact)._
+From the `Trial build` workflow run on this PR (macos-15, Apple silicon runner; the zip is the workflow artifact `leoht-trial-macos-arm64`, not published). The binary inside is an arm64 Mach-O with the linker's ad-hoc code signature.
+
+- Date: 2026-11-28 14:44 UTC
+- Machine: Darwin arm64 (macOS 15.8.2)
+- Zip: leoht-trial-macos-arm64.zip, 6731466 bytes, sha256 c48b80e39e63c3115deeaca3baa47344f0ee19051af36cbbcd193ff755ec265f
+- Environment: clean folder, empty HOME, PATH=/usr/bin:/bin:/usr/sbin:/sbin, no Rust toolchain, time to first result 1 s
+
+| Requirement | Result | Evidence |
+| --- | --- | --- |
+| T1 | PARTIAL | the zip unpacks to exactly one folder with one command to run. The download link does not exist yet: nothing is published |
+| T2 | PASS | no cargo, rustc or rustup on the user PATH (PATH=/usr/bin:/bin:/usr/sbin:/sbin); the whole rehearsal ran there |
+| T3 | PASS | 18 JPEG/PNG sample photos, no HEIC, generated from code; provenance entry present in tests/fixtures/PROVENANCE.md |
+| T4 | PASS | Apple silicon runner (arm64); quarantine mark set on every file, gone after the first-launch line. Real Gatekeeper UI not exercised |
+| T5 | PASS | hash of all sample files and names identical before and after every checklist step (75f1f406ec7426018ff09733b94047f8c33169666597b8463f7c31af65709c31); the copied own-folder test also unchanged |
+| T6 | PASS | 7 items in the checklist (limit 10) |
+| T7 | PASS | one link (827 characters) with the version and platform pre-filled; the trial.md issue template it names exists. Creating a real issue was not tried |
+| T8 | PASS | unzip to first complete result: 1 s (limit 300 s) |
+| T9 | PASS | after deleting the folder: nothing left in the Downloads folder or in HOME; everything Leoht wrote (cache, watch-demo copy) was inside the trial folder. Other new files inside the folder: .DS_Store  |
+| T10 | PASS | the normal build answers `trial feedback` with a usage error (exit 2); the trial zip's binary has the command |
+| Checklist commands | PASS | scan, list, list --damaged, watch-demo, verify, rebuild, info, look, own folder and feedback all behaved as the checklist says |
+
+Not verified by this rehearsal: the real Gatekeeper dialog, a browser download, a person reading the output, and filing a real feedback issue.
+
+How far this counts: a real Apple silicon Mac with a real macOS 15, but a headless CI runner, run by a script. The quarantine
+mark is written with `xattr` rather than by a browser, so it shows that the one-line workaround clears the mark, **not** that
+Gatekeeper would otherwise have blocked it or will accept the result on Keith's Mac. Finder's `.DS_Store` appeared inside the
+folder after `look` (it goes with the folder). Still untested by anyone: a person reading the text for the first time.
 
 ## Trial issue (draft, not created)
 

@@ -99,6 +99,10 @@ scriptable CLI, and 1k/10k volume baselines (`docs/spec/01-foundations.md`, `doc
 * `trial/rehearse.sh` plays the first-time user and writes the readiness record (T1 to T10). `.github/workflows/trial.yml` runs
   it on macOS arm64 and uploads the zip **as a workflow artifact only**. Nothing is published, no issue was created.
 * The checklist (`docs/process/trials/gt-lib.md`) was written from the template: 7 items, about 10 minutes.
+* Result: the scripted rehearsal passes T2 to T10 on the Linux box and on a macOS 15 arm64 runner, with T1 recorded as partial
+  (no download link exists) and T4 limited to what a script can show (see the record). First macOS run failed T9 because of
+  Finder's `.DS_Store` inside the trial folder; the check was wrong (what matters is what remains after deleting the folder),
+  so it now reports such files instead of failing.
 
 ## Prompts and agent patterns
 The executor brief asked for the Phase 1 requirements from the spec, strict adherence to ADR-0003 and the clean-room
