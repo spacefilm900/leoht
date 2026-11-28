@@ -118,3 +118,24 @@ fn a_rescan_request_swallows_the_paths_around_it() {
     assert_eq!(d.take_ready(t0 + QUIET), Some(Batch::Rescan));
     assert_eq!(d.take_ready(t0 + MAX * 2), None);
 }
+
+#[test]
+fn lost_events_are_reconciled_at_once_but_overflow_and_config_changes_wait_for_quiet() {
+    let (mut d, t0) = deb();
+    d.push_path(t0, p("/lib/a.jpg"));
+    d.push_rescan(t0);
+    assert_eq!(
+        d.take_ready(t0),
+        Some(Batch::Rescan),
+        "lost events: no waiting"
+    );
+    assert_eq!(d.take_ready(t0 + MAX), None, "and nothing is left over");
+
+    d.request_rescan(t0);
+    assert_eq!(d.take_ready(t0 + Duration::from_millis(299)), None);
+    assert_eq!(d.take_ready(t0 + QUIET), Some(Batch::Rescan));
+
+    // The urgency is forgotten once taken.
+    d.push_path(t0, p("/lib/b.jpg"));
+    assert_eq!(d.take_ready(t0), None);
+}

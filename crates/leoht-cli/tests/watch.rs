@@ -126,8 +126,15 @@ fn poll_mode_finds_changes_with_the_rescan_interval() {
     watch.expect("initial_scan", Duration::from_secs(60));
     let bytes = fs::read(first_jpeg(&root)).unwrap();
     fs::write(root.join("polled.jpg"), bytes).unwrap();
-    let rescan = watch.expect("reconcile", Duration::from_secs(5));
-    assert_eq!(rescan["summary"]["added"], 1, "{rescan}");
+    // One deadline: a reconcile that ran before the file was written finds nothing and is skipped.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        let rescan = watch.expect("reconcile", left);
+        if rescan["summary"]["added"] == 1 {
+            break;
+        }
+    }
 }
 
 #[test]

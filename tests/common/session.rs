@@ -62,10 +62,17 @@ impl Session {
         let start = Instant::now();
         loop {
             let lib = self.reader();
-            if check(&lib) {
-                return start.elapsed();
+            let held = check(&lib);
+            let elapsed = start.elapsed();
+            // The bound applies to success too: a check that only passes after the
+            // deadline is a late update, not an accepted one.
+            assert!(
+                elapsed <= WITHIN,
+                "not within {WITHIN:?}: {what} (took {elapsed:?})"
+            );
+            if held {
+                return elapsed;
             }
-            assert!(start.elapsed() < WITHIN, "not within {WITHIN:?}: {what}");
             std::thread::sleep(Duration::from_millis(50));
         }
     }
@@ -75,5 +82,16 @@ impl Session {
         self.stop.store(true, Ordering::Relaxed);
         self.thread.take().unwrap().join().unwrap();
         self.events.try_iter().collect()
+    }
+}
+
+impl Drop for Session {
+    /// A test that fails before `finish` must not leave the watcher thread running.
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(thread) = self.thread.take() {
+            // A worker panic must not become a second panic while unwinding.
+            let _ = thread.join();
+        }
     }
 }

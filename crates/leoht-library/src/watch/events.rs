@@ -29,9 +29,16 @@ pub fn feed(event: &Event, root: &Utf8Path, now: Instant, debouncer: &mut Deboun
         let Ok(rel) = path.strip_prefix(root) else {
             continue;
         };
-        if rel == Utf8Path::new(CONFIG_FILE) {
+        if rel.as_str().is_empty() {
+            // The library folder itself (its listing changed): the events for the
+            // files and folders inside carry the news, and a batch holding the root
+            // would swallow them. Only a vanished root needs a full reconcile.
+            if !root.exists() {
+                debouncer.push_rescan(now);
+            }
+        } else if rel == Utf8Path::new(CONFIG_FILE) {
             // New ignore patterns or format switches: everything may change.
-            debouncer.push_rescan(now);
+            debouncer.request_rescan(now);
         } else {
             debouncer.push_path(now, path);
         }
@@ -89,6 +96,43 @@ mod tests {
             &["/lib/leoht-library.json"],
         );
         assert_eq!(run(&[e]), Some(Batch::Rescan));
+    }
+
+    #[test]
+    fn an_event_for_the_library_folder_itself_does_not_hide_the_files_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = Utf8Path::from_path(dir.path()).unwrap();
+        let mut d = Debouncer::new(Duration::ZERO, Duration::ZERO, 100);
+        let now = Instant::now();
+        feed(
+            &event(EventKind::Modify(ModifyKind::Any), &[root.as_str()]),
+            root,
+            now,
+            &mut d,
+        );
+        let new = root.join("new.jpg");
+        feed(
+            &event(EventKind::Create(CreateKind::File), &[new.as_str()]),
+            root,
+            now,
+            &mut d,
+        );
+        assert_eq!(d.take_ready(now), Some(Batch::Paths(vec![new])));
+    }
+
+    #[test]
+    fn a_vanished_library_folder_asks_for_a_full_rescan() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
+        drop(dir); // the folder is gone
+        let mut d = Debouncer::new(Duration::from_secs(60), Duration::from_secs(60), 100);
+        let now = Instant::now();
+        let gone = event(
+            EventKind::Remove(notify::event::RemoveKind::Folder),
+            &[root.as_str()],
+        );
+        feed(&gone, &root, now, &mut d);
+        assert_eq!(d.take_ready(now), Some(Batch::Rescan), "ready at once");
     }
 
     #[test]

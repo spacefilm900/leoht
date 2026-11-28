@@ -35,8 +35,14 @@ platform-specific shapes (a rename is one event with two paths on some systems a
   shows up progressively). The same path is reported once; paths below a listed folder are dropped. More than 2000 distinct
   paths turn the batch into a full incremental scan, which is cheaper at that size.
 * **Safety net.** A full incremental scan runs every 60 s (configurable), immediately when the platform reports lost events
-  (`need_rescan`) or an error, and when `leoht-library.json` changes (ignore rules or format switches may have changed
-  everything). A rescan only stats unchanged files, so it is cheap (about 100 ms at 10k photos, see the Phase 1 numbers).
+  (`need_rescan`) or an error, and after a quiet period when `leoht-library.json` changes (ignore rules or format switches may
+  have changed everything; an editor saves a config in several writes, so that one waits like any other burst). A rescan only
+  stats unchanged files, so it is cheap (about 100 ms at 10k photos, see the Phase 1 numbers).
+* **Edge cases (found in review).** An event for the library folder itself is dropped (the events for the files inside carry
+  the news, and a batch holding the root would swallow them); only a vanished root asks for a full reconcile. Nothing below a
+  symbolic link is part of the library, so `apply_changes` and `PathFilter::stat_photo` refuse paths whose parent folders
+  include a link, exactly as the walk does. A folder that disappears while it is being re-walked is treated as a removed
+  path, not as an error that would stop the watch.
 * **Order.** The watcher starts before the initial scan, so a change made during the scan is not lost; applying a path twice
   is harmless.
 * **Polling mode.** `use_events: false` (`leoht watch --poll`) skips the platform watcher and relies on the periodic scan

@@ -49,15 +49,25 @@ impl Library {
             return Ok(()); // outside the library, or the root itself
         };
         let rel = rel.as_str().replace('\\', "/");
-        let is_dir = fs::symlink_metadata(abs).is_ok_and(|m| m.is_dir());
+        // Nothing below a symbolic link belongs to the library (the walk never follows links).
+        let is_dir =
+            fs::symlink_metadata(abs).is_ok_and(|m| m.is_dir()) && !filter.through_symlink(abs);
         if !filter.is_listed(abs, is_dir) {
             return Ok(());
         }
         let mut known = self.catalog.file_states_under(&rel)?;
         if is_dir {
-            let skipped = self.sync_tree(config, abs, &mut known, false, summary, &mut |_| {})?;
-            self.remove_gone(&known, &skipped, summary)?;
-            return Ok(());
+            match self.sync_tree(config, abs, &mut known, false, summary, &mut |_| {}) {
+                Ok(skipped) => {
+                    self.remove_gone(&known, &skipped, summary)?;
+                    return Ok(());
+                }
+                // A real failure while the folder is still there.
+                Err(e) if fs::symlink_metadata(abs).is_ok_and(|m| m.is_dir()) => return Err(e),
+                // The folder vanished (or became a file) after we looked at it: treat it
+                // like any other path that is gone, below.
+                Err(_) => known = self.catalog.file_states_under(&rel)?,
+            }
         }
         // A file, or a path that is gone (maybe a folder that was removed).
         match filter.stat_photo(abs) {

@@ -39,8 +39,10 @@ fn library_with(count: usize) -> TempLibrary {
 
 /// Some existing JPEG in the library, as an absolute path.
 fn a_jpeg(root: &Utf8Path) -> Utf8PathBuf {
-    let lib = Library::open(root, Some(&tmp_cache())).unwrap();
-    let mut lib = lib;
+    // The scratch cache is deleted when this function returns; only the photo's path is kept.
+    let cache = tempfile::tempdir().unwrap();
+    let cache_path = Utf8Path::from_path(cache.path()).unwrap();
+    let mut lib = Library::open(root, Some(cache_path)).unwrap();
     lib.scan(|_| {}).unwrap();
     let photo = lib
         .catalog()
@@ -50,11 +52,6 @@ fn a_jpeg(root: &Utf8Path) -> Utf8PathBuf {
         .find(|p| p.format == leoht_core::PhotoFormat::Jpeg)
         .unwrap();
     photo.path.to_absolute(&lib.paths().root)
-}
-
-fn tmp_cache() -> Utf8PathBuf {
-    let dir = tempfile::tempdir().unwrap();
-    Utf8PathBuf::from_path_buf(dir.keep()).unwrap()
 }
 
 #[test]
@@ -185,12 +182,15 @@ fn the_reconcile_scan_repairs_the_catalog_when_notifications_are_lost() {
         has(l, "photos/missed-add.jpg") && !has(l, victim.path.as_str())
     });
     let events = session.finish();
-    assert!(
-        events
-            .iter()
-            .any(|e| matches!(e, WatchEvent::Reconciled(s) if s.added == 1 && s.removed == 1)),
-        "{events:?}"
-    );
+    // A reconcile may run between the copy and the removal, so add up what all of them found.
+    let (added, removed) = events
+        .iter()
+        .filter_map(|e| match e {
+            WatchEvent::Reconciled(s) => Some((s.added, s.removed)),
+            _ => None,
+        })
+        .fold((0, 0), |(a, r), (sa, sr)| (a + sa, r + sr));
+    assert_eq!((added, removed), (1, 1), "{events:?}");
     assert!(!events.iter().any(|e| matches!(e, WatchEvent::Changed(_))));
 }
 
@@ -233,10 +233,12 @@ fn watching_never_modifies_the_library() {
             "incoming/notes.txt",
         ])
         .collect();
-    let mut actual: Vec<_> = end.keys().map(String::as_str).collect();
-    let mut expected = expected;
-    actual.sort_unstable();
-    expected.sort_unstable();
+    // Windows paths mix `\\` and `/`; compare with `/` everywhere.
+    let normalise = |p: &str| p.replace('\\', "/");
+    let mut actual: Vec<_> = end.keys().map(|p| normalise(p)).collect();
+    let mut expected: Vec<_> = expected.into_iter().map(normalise).collect();
+    actual.sort();
+    expected.sort();
     assert_eq!(
         actual, expected,
         "files appeared or vanished that the test did not cause"

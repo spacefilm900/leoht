@@ -30,6 +30,8 @@ pub struct Debouncer {
     max_paths: usize,
     pending: BTreeSet<Utf8PathBuf>,
     rescan: bool,
+    /// A rescan that must not wait for the quiet period (events were lost).
+    urgent: bool,
     first: Option<Instant>,
     last: Option<Instant>,
 }
@@ -47,6 +49,7 @@ impl Debouncer {
             max_paths,
             pending: BTreeSet::new(),
             rescan: false,
+            urgent: false,
             first: None,
             last: None,
         }
@@ -60,15 +63,24 @@ impl Debouncer {
         }
         self.pending.insert(path);
         if self.pending.len() > self.max_paths {
-            self.push_rescan(now);
+            self.request_rescan(now);
         }
     }
 
-    /// Records that a full reconcile is needed.
-    pub fn push_rescan(&mut self, now: Instant) {
+    /// Records that a full reconcile is needed, to run once things are quiet
+    /// (too many paths in one burst, or the library config was edited, which an
+    /// editor may do in several writes).
+    pub fn request_rescan(&mut self, now: Instant) {
         self.touch(now);
         self.rescan = true;
         self.pending.clear();
+    }
+
+    /// Records that notifications were lost (or the watcher failed): the
+    /// reconcile is ready at once, without waiting for a quiet period.
+    pub fn push_rescan(&mut self, now: Instant) {
+        self.request_rescan(now);
+        self.urgent = true;
     }
 
     /// True if nothing is waiting.
@@ -82,6 +94,9 @@ impl Debouncer {
     #[must_use]
     pub fn deadline(&self) -> Option<Instant> {
         let (first, last) = (self.first?, self.last?);
+        if self.urgent {
+            return Some(last);
+        }
         Some((last + self.quiet).min(first + self.max_wait))
     }
 
@@ -92,6 +107,7 @@ impl Debouncer {
         }
         self.first = None;
         self.last = None;
+        self.urgent = false;
         if std::mem::take(&mut self.rescan) {
             return Some(Batch::Rescan);
         }

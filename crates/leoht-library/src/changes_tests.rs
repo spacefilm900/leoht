@@ -231,3 +231,29 @@ fn a_file_that_is_not_there_and_never_was_is_harmless() {
     assert_eq!((summary.added, summary.removed), (0, 0));
     assert_eq!(f.count(), 40);
 }
+
+#[cfg(unix)]
+#[test]
+fn paths_below_a_symlinked_folder_are_not_indexed_and_a_folder_replaced_by_a_link_is_dropped() {
+    let mut f = fixture();
+    let (_, existing) = f.a_jpeg();
+    let outside = tempfile::tempdir().unwrap();
+    fs::copy(&existing, outside.path().join("elsewhere.jpg")).unwrap();
+    let link = f.root.join("link");
+    std::os::unix::fs::symlink(outside.path(), &link).unwrap();
+    let summary = f
+        .lib
+        .apply_changes(&[link.clone(), link.join("elsewhere.jpg")])
+        .unwrap();
+    assert_eq!((summary.added, summary.updated, summary.removed), (0, 0, 0));
+    assert_eq!(f.count(), 40);
+
+    // A catalogued folder swapped for a link to somewhere else: its photos are gone from the library.
+    let folder = f.root.join("year-2000/folder-00000");
+    let before = f.lib.catalog().photo_count().unwrap();
+    fs::rename(&folder, f.root.join("moved-away")).unwrap();
+    std::os::unix::fs::symlink(outside.path(), &folder).unwrap();
+    let summary = f.lib.apply_changes(&[folder]).unwrap();
+    assert_eq!(summary.removed, 10, "{summary:?}");
+    assert_eq!(f.count(), before - 10);
+}

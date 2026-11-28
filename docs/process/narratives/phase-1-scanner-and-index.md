@@ -70,6 +70,13 @@ scriptable CLI, and 1k/10k volume baselines (`docs/spec/01-foundations.md`, `doc
   folder copy/rename/remove and remove each reach the catalog inside the 5 s bound, a 60-file burst becomes a few batches,
   the reconcile scan repairs a catalog that received no events, the library tree is byte- and mtime-identical afterwards,
   also read-only); CLI tests of the JSON Lines events; `watch` joins the no-network scenario.
+* CodeRabbit reviewed this PR with nine comments; all nine pointed at real gaps and were fixed, with tests where a test
+  can show them: lost-event rescans waited for the debounce (the ADR said "at once"); an event for the library folder
+  itself hid the new files inside it in the same batch; a folder that vanished during a re-walk would have stopped the
+  watch (no test: it is a race); paths below a symlinked folder were indexed (the walk would not); and five test weaknesses
+  (an early reconcile fooling the polling test, a late success accepted, a leaked watcher thread and temp folders, two edits
+  assumed to land in one reconcile). Windows (non-blocking) also failed one new test because of `\\` against `/` in the
+  test's own expected list: a test bug.
 
 ## Prompts and agent patterns
 The executor brief asked for the Phase 1 requirements from the spec, strict adherence to ADR-0003 and the clean-room

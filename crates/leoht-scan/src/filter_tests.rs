@@ -66,3 +66,23 @@ fn stat_photo_respects_switched_off_formats_and_symlinks() {
         );
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn nothing_below_a_symlinked_folder_is_part_of_the_library() {
+    let (_dir, root, f) = setup(&[]);
+    let outside = tempfile::tempdir().unwrap();
+    fs::write(outside.path().join("photo.jpg"), b"x").unwrap();
+    std::os::unix::fs::symlink(outside.path(), root.join("link")).unwrap();
+    fs::create_dir(root.join("real")).unwrap();
+    fs::write(root.join("real/p.jpg"), b"x").unwrap();
+    assert!(f.through_symlink(&root.join("link/photo.jpg")));
+    assert!(f.through_symlink(&root.join("link/deeper/photo.jpg")));
+    assert!(!f.through_symlink(&root.join("real/p.jpg")));
+    assert!(!f.through_symlink(&root.join("photo.jpg")));
+    assert!(matches!(
+        f.stat_photo(&root.join("link/photo.jpg")),
+        Err(SkipReason::Symlink)
+    ));
+    assert!(f.stat_photo(&root.join("real/p.jpg")).unwrap().is_some());
+}

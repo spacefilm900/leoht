@@ -61,6 +61,24 @@ impl PathFilter {
         true
     }
 
+    /// True if a folder between the library root and `abs` (not `abs` itself) is a
+    /// symbolic link. The walk never follows links, so nothing below one is part
+    /// of the library, but the operating system would happily read through it.
+    #[must_use]
+    pub fn through_symlink(&self, abs: &Utf8Path) -> bool {
+        let mut dir = abs.parent();
+        while let Some(d) = dir {
+            if d == self.root || !d.starts_with(&self.root) {
+                return false;
+            }
+            if std::fs::symlink_metadata(d).is_ok_and(|m| m.file_type().is_symlink()) {
+                return true;
+            }
+            dir = d.parent();
+        }
+        false
+    }
+
     /// The photo at `abs`, if it is a regular file with a wanted extension.
     /// `Ok(None)`: not a photo, not a file, gone, or the format is switched off.
     ///
@@ -76,6 +94,9 @@ impl PathFilter {
         let Some(rel) = self.relative(abs) else {
             return Ok(None);
         };
+        if self.through_symlink(abs) {
+            return Err(SkipReason::Symlink);
+        }
         let meta = match std::fs::symlink_metadata(abs) {
             Ok(meta) => meta,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
