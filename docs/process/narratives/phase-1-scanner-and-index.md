@@ -1,10 +1,11 @@
-# How we built the scanner and index (Phase 1, in progress)
+# How we built the scanner and index (Phase 1, in progress; part one merged)
 
 * Dates: 2026-11-28 → (open)
 * Agents/roles involved: Leoht Master (coordinator), one executor agent working locally on a clone of the public repo
   (see "What went wrong" for the clone collision)
-* PRs / issues: #4 scanner + index; #5 thumbnails, CLI, no-network and trial checks (stacked on #4); #6 volume tests and
-  performance baselines (stacked on #5)
+* PRs / issues: part one merged to `main` on 2026-11-28 (Keith's "do merge"): #4 scanner + index;
+  #5 thumbnails, CLI, no-network and trial checks; #6 volume tests and performance baselines.
+  Still to come: file watching (FR-LIB-02) and the Gt-LIB trial.
 
 _Progress note, updated with each Phase 1 PR. It becomes the Phase 1 narrative at the phase exit (Gn)._
 
@@ -81,12 +82,12 @@ fake a pass").
 * A first draft of a test helper used a home-made checksum "to avoid a dependency" with a misleading name; replaced with
   BLAKE3 before commit. Small, but exactly the kind of shortcut review should catch.
 
-* CodeRabbit's review of the scanner PR found 15 issues, most of them real: impossible dates (31 April, 29 February
+* CodeRabbit's review of the scanner PR found 17 issues, most of them real: impossible dates (31 April, 29 February
   2023) and out-of-range zone offsets were accepted; a rescan would have deleted the catalog rows of a folder that was
   only temporarily unreadable; a failed rebuild left the library writing to a throwaway in-memory database; the
   "cache inside the library" refusal created folders before refusing; ORF and RW2 files lost their metadata because the
   EXIF reader rejects their private TIFF magic numbers; the JPEG frame header and ICC chunk loop were not fully bounded;
-  a PNG `sRGB` chunk was ignored. All fixed with tests. Lesson: the hostile-input property tests found none of these,
+  a PNG `sRGB` chunk was ignored; a later pass found that a scan could record a new probe version while rows under an unreadable folder still held old metadata, and that the Windows read-only test helper cleared attributes before lifting a deny ACE. All fixed with tests. Lesson: the hostile-input property tests found none of these,
   because they are about *plausible* inputs handled wrongly, not malformed ones.
 * PR #4's Windows job (non-blocking) failed: a Unicode fixture name contained a tab, which Windows forbids. Linux and
   macOS accept it, so the required checks were green. Fixed by leaving that one name out on Windows.

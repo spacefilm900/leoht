@@ -1,6 +1,6 @@
 # ADR-0001: Data model: photos, folders, albums, edit recipes
 
-* Status: Proposed
+* Status: Accepted (approved by Keith Haviland, 2026-11-27, "for now"; recorded in STATUS.md)
 * Date: 2026-11-26
 * Deciders: Keith Haviland (owner), Leoht Master (coordinator)
 

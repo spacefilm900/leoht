@@ -6,18 +6,17 @@ _Last updated: 2026-11-28 by Leoht Master. Update this file in every PR that mov
 **Phase 0 — scaffold.** The public repo `spacefilm900/leoht` exists and the scaffold PR #1 is merged to `main` (2026-11-27). CI is green on macOS (`macos-15`, Apple Silicon), Linux and
 (non-blocking) Windows; CodeRabbit has reviewed. The clean-room Picasa feature inventory (`docs/research/`) and the early-feature-trial gate (Gt) are merged (PR #2). The functional specification (`docs/spec/functional-spec.md`, 107 requirements) was reviewed by Keith on 2026-11-27 (PR #3) and his decisions are applied.
 
-**Phase 1 — scanner and index: in progress** (started 2026-11-28 at Keith's instruction, "Do start"). Work lands as a
-series of PRs, none merged without Keith: (1) scanner, metadata and catalog index (`phase-1/scanner-index`, PR #4);
-(2) thumbnails, the CLI (`docs/cli.md`), the no-network test and the HEIC trial check (`phase-1/thumbs-cli`, stacked on #4);
-(3) volume tests and performance baselines (`phase-1/volume-perf`, PR #6, stacked on #5). File watching (FR-LIB-02) is not done yet. Not every G1 entry criterion was met when Phase 1
-started (G0a trademark is open; Phase 1 tasks are tracked in PRs rather than separate issues; the nightly `Volume`
-workflow had not yet run on `main`); Keith chose to proceed. Progress notes: `docs/process/narratives/phase-1-scanner-and-index.md`.
+**Phase 1 — scanner and index: in progress** (started 2026-11-28 at Keith's instruction, "Do start"). Part one has
+merged to `main` (2026-11-28, Keith's "do merge"): PR #4 scanner, metadata and catalog index (ADR-0006 accepted);
+PR #5 thumbnails, the CLI (`docs/cli.md`), the no-network test and the HEIC trial check; PR #6 volume tests and first
+FR-FND-07 baselines. Still to do in Phase 1: file watching (FR-LIB-02) and the Gt-LIB trial (planned, not built).
+G0a trademark remains open. Progress notes: `docs/process/narratives/phase-1-scanner-and-index.md`.
 
 ## Phases
 | Phase | Scope (from LEOHT_PLAN.md) | State |
 |-------|----------------------------|-------|
 | 0 | Repo structure, data model, ADRs, CI skeleton, test harness, quality standards | **Done** (PRs #1–#3 merged; G0a trademark still open) |
-| 1 | Scanner & index, JPEG/PNG/HEIC/RAW, EXIF, thumbnails, SQLite + watch, CLI demo, volume tests 1k–10k | **In progress** (PR #4 scanner + index, PR #5 thumbnails + CLI and PR #6 volume + perf baselines open for review) |
+| 1 | Scanner & index, JPEG/PNG/HEIC/RAW, EXIF, thumbnails, SQLite + watch, CLI demo, volume tests 1k–10k | **In progress** (part one merged: PRs #4–#6; watch and Gt-LIB trial still to do) |
 | 2 | Viewer & grid UI (egui) | Not started |
 | 3 | Non-destructive edit engine | Not started |
 | 4 | Stars, captions, tags, albums, search | Not started |
