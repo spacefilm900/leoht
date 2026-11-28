@@ -1,6 +1,6 @@
 # ADR-0002: Sidecar format: `.leoht.json`
 
-* Status: Proposed
+* Status: Accepted (approved by Keith Haviland, 2026-11-27, "for now"; recorded in STATUS.md)
 * Date: 2026-11-26
 * Deciders: Keith Haviland (owner), Leoht Master (coordinator)
 

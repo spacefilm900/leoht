@@ -14,8 +14,8 @@ issues labelled `human-gate`. Chat messages are not the record; issues and PRs a
 | Gx-arch Architecture review | Whenever an ADR is proposed | Keith approves the ADR PR |
 | Gx-ux UX review | From Phase 2 (viewer/grid) onwards, and before Mac polish (Phase 5) | Keith |
 | Gx-privacy Legal/privacy review | Before face recognition or any sharing/export feature (Phase 6+) | Keith |
-| G0a Trademark / name clearance | Before the public repo is created or named | Keith (USPTO, EUIPO, domains, common-law searches; possibly counsel) |
-| G0b Create public repo, enable CodeRabbit, branch protection | Normally after G0a. **Approved exception:** Keith approved creating the public repo on 2026-11-26 while G0a is still open (not a clearance; the name may change). Branch protection requiring `CI OK` is now set on `main` (checked 2026-11-27) | Keith (Master prepares the exact steps) |
+| G0a Trademark / name clearance | Before the public repo is created or named. **Cleared 2026-11-28** by Keith for "Leoht" as a working name: his initial check found only two global matches (a very small Florida candle business and a small UK solar panel installer), which he judged low risk for software. Not a commercial clearance (see G-commercial); does not authorise publishing a trial binary. | Keith (USPTO, EUIPO, domains, common-law searches; possibly counsel) |
+| G0b Create public repo, enable CodeRabbit, branch protection | Normally after G0a. **Approved exception:** Keith approved creating the public repo on 2026-11-26 while G0a was still open. G0a has since been cleared (2026-11-28) for "Leoht" as a working name. Branch protection requiring `CI OK` is set on `main` (checked 2026-11-27) | Keith (Master prepares the exact steps) |
 | G0c ADR approval | Before Phase 1 starts | Keith approves ADR-0001…0005 |
 | G1 Phase 1 entry | After scaffold CI is green on `main` | The criteria listed under "Phase 1 entry criteria" below |
 | G1x Phase 1 exit | CLI demo + 1k/10k volume baselines recorded | Keith |
@@ -57,7 +57,7 @@ macOS user account or fresh runner and with no prior setup, and records the resu
 in the issue. The rehearsal is the evidence that T1 to T10 hold.
 
 ## Phase 1 entry criteria (G1)
-- [ ] G0a closed (name cleared, or renamed) and G0b complete (branch protection requiring `CI OK`, CodeRabbit active and has reviewed a PR)
+- [x] G0a closed (name cleared as a working name, 2026-11-28) and G0b complete (branch protection requiring `CI OK`, CodeRabbit active and has reviewed a PR)
 - [ ] Scaffold PR merged; `CI OK` green on `main` (macOS `macos-15` and Linux required)
 - [ ] ADR-0001…0005 **Accepted** by Keith
 - [ ] `STATUS.md` current; Phase 1 task issues written with acceptance tests

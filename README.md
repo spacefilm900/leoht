@@ -1,8 +1,9 @@
 # Leoht
 
-> **Working title.** "Leoht" (Old English for *light*) is a working title. **Full trademark clearance
-> (USPTO, EUIPO, domains, common-law) is still pending**, so the project name and this repository's name
-> may change. Please don't build branding around it yet.
+> **Working name.** "Leoht" (Old English for *light*) is a working name. Keith cleared gate G0a on
+> 2026-11-28: an initial check found only two global matches (a very small Florida candle business and a
+> small UK solar panel installer), which he judged low risk for software. This is not a commercial
+> trademark clearance (see G-commercial). Please don't build branding around it yet.
 
 A modern, **folder-first**, **non-destructive** photo organiser and light editor in Rust, inspired by the simplicity of
 Google Picasa. Mac first, then Linux and Windows. Your folders are the source of truth; edits live in small

@@ -5,11 +5,11 @@ Spec first, code second: a decision that shapes more than one crate gets an ADR 
 
 | ADR | Title | Status |
 |-----|-------|--------|
-| [0001](0001-data-model.md) | Data model: photos, folders, albums, edit recipes | Proposed |
-| [0002](0002-sidecar-format.md) | Sidecar format: `.leoht.json` | Proposed |
-| [0003](0003-code-quality-standards.md) | Code-quality standards | Proposed |
-| [0004](0004-image-format-support-strategy.md) | Image format support strategy (Phase 1) | Proposed |
-| [0005](0005-licensing-and-commercial-readiness.md) | Licensing and commercial readiness | Proposed |
+| [0001](0001-data-model.md) | Data model: photos, folders, albums, edit recipes | Accepted (2026-11-27) |
+| [0002](0002-sidecar-format.md) | Sidecar format: `.leoht.json` | Accepted (2026-11-27) |
+| [0003](0003-code-quality-standards.md) | Code-quality standards | Accepted (2026-11-27) |
+| [0004](0004-image-format-support-strategy.md) | Image format support strategy (Phase 1) | Accepted (2026-11-27) |
+| [0005](0005-licensing-and-commercial-readiness.md) | Licensing and commercial readiness | Accepted (2026-11-27) |
 | [0006](0006-library-layout-and-scanning.md) | Library layout and scanning rules (Phase 1) | Accepted (2026-11-28) |
 
 Statuses: **Proposed** → **Accepted** (Keith approves via PR; see `docs/process/phase-gates.md`)
