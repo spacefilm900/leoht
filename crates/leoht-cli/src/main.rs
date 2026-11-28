@@ -66,6 +66,22 @@ enum Command {
         #[arg(long, value_parser = clap::value_parser!(u16).range(1..=64))]
         workers: Option<u16>,
     },
+    /// Keep the catalog up to date while the folder changes (scans first, then watches).
+    Watch {
+        /// Library root folder.
+        root: Utf8PathBuf,
+        /// Stop after this many seconds (default: run until interrupted with Ctrl-C).
+        #[arg(long = "for", value_name = "SECONDS")]
+        for_secs: Option<u64>,
+        /// Do not use change notifications; re-check the folder every few seconds
+        /// instead (for network shares and other volumes that send none).
+        #[arg(long)]
+        poll: bool,
+        /// Seconds between safety-net rescans (with `--poll`: the polling interval).
+        #[arg(long, value_name = "SECONDS", default_value_t = 60,
+              value_parser = clap::value_parser!(u64).range(1..=86_400))]
+        interval: u64,
+    },
     /// Compare the catalog with the disk without changing anything; exit 3 on drift.
     Verify {
         /// Library root folder.
@@ -107,6 +123,21 @@ fn main() -> ExitCode {
             size,
             workers,
         } => commands::thumbs::run(&out, root, cache, *size, workers.map(usize::from)),
+        Command::Watch {
+            root,
+            for_secs,
+            poll,
+            interval,
+        } => commands::watch::run(
+            &out,
+            root,
+            cache,
+            &commands::watch::Settings {
+                for_secs: *for_secs,
+                poll: *poll,
+                interval_secs: *interval,
+            },
+        ),
         Command::Verify { root, hashes } => commands::verify::run(&out, root, cache, *hashes),
         Command::Info { root } => commands::info::run(&out, root.as_deref(), cache),
     };

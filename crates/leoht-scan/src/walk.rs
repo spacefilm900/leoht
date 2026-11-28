@@ -72,13 +72,29 @@ pub struct Skipped {
 pub fn walk_library(
     root: &Utf8Path,
     config: &LibraryConfig,
+    visit: impl FnMut(FoundFile),
+) -> Result<Vec<Skipped>, ScanError> {
+    walk_subtree(root, root, config, visit)
+}
+
+/// Like [`walk_library`], but lists only the folder `start` and everything
+/// below it. `start` must be `root` or a folder inside it; the caller has
+/// already checked that `start` itself is not hidden or ignored (see
+/// [`crate::PathFilter::is_listed`]). File paths stay relative to `root`.
+///
+/// # Errors
+/// As [`walk_library`], with [`ScanError::NotADirectory`] naming `start`.
+pub fn walk_subtree(
+    root: &Utf8Path,
+    start: &Utf8Path,
+    config: &LibraryConfig,
     mut visit: impl FnMut(FoundFile),
 ) -> Result<Vec<Skipped>, ScanError> {
-    if !root.is_dir() {
-        return Err(ScanError::NotADirectory(root.to_owned()));
+    if !start.is_dir() {
+        return Err(ScanError::NotADirectory(start.to_owned()));
     }
     let ignore = Arc::new(build_ignore(root, config)?);
-    let walker = WalkBuilder::new(root)
+    let walker = WalkBuilder::new(start)
         .standard_filters(false) // no .gitignore; hidden entries are handled below
         .follow_links(false)
         .sort_by_file_name(Ord::cmp)
@@ -148,7 +164,10 @@ fn error_path(e: &ignore::Error) -> Option<&std::path::Path> {
 }
 
 /// Compiles the config's ignore patterns, anchored at the library root.
-fn build_ignore(root: &Utf8Path, config: &LibraryConfig) -> Result<Gitignore, ScanError> {
+pub(crate) fn build_ignore(
+    root: &Utf8Path,
+    config: &LibraryConfig,
+) -> Result<Gitignore, ScanError> {
     let mut builder = GitignoreBuilder::new(root);
     for pattern in &config.ignore {
         builder
@@ -217,16 +236,26 @@ fn found_file(
     let rel = path
         .strip_prefix(root)
         .map_err(|e| SkipReason::Unreadable(e.to_string()))?;
+    found_from_meta(path, rel, format, &meta).map(Some)
+}
+
+/// Builds a [`FoundFile`] from a path and its metadata.
+pub(crate) fn found_from_meta(
+    abs: &Utf8Path,
+    rel: &Utf8Path,
+    format: PhotoFormat,
+    meta: &std::fs::Metadata,
+) -> Result<FoundFile, SkipReason> {
     let rel = RelPath::from_native(rel).map_err(|e| SkipReason::Unreadable(e.to_string()))?;
     let (secs, nanos) = meta.modified().map_or((0, 0), split_time);
-    Ok(Some(FoundFile {
-        abs: path.to_owned(),
+    Ok(FoundFile {
+        abs: abs.to_owned(),
         rel,
         format,
         size_bytes: meta.len(),
         modified_unix_secs: secs,
         modified_nanos: nanos,
-    }))
+    })
 }
 
 #[cfg(test)]

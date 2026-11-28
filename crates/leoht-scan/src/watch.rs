@@ -1,7 +1,8 @@
 //! Filesystem watching (feature `watch`).
 //!
-//! Phase 0 fixes the API surface only; debouncing, rename detection and
-//! behaviour tests land in Phase 1 (see STATUS.md).
+//! This is only the raw platform watcher. Debouncing, applying changes to the
+//! catalog and the periodic reconcile live in `leoht-library` (`Library::watch`,
+//! ADR-0007).
 
 use std::sync::mpsc::Sender;
 

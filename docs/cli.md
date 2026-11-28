@@ -17,6 +17,7 @@ nothing.
 | `leoht scan <ROOT>` | Brings the catalog up to date with the folder, reading only new and changed files. | catalog |
 | `leoht list <ROOT> [--damaged] [--format F]` | Lists the photos in the catalog with their metadata. Needs a prior `scan`. | nothing |
 | `leoht thumbs <ROOT> [--size N] [--workers N]` | Makes missing thumbnails (default 256 px long edge). | thumbnail cache, catalog (hashes, damage) |
+| `leoht watch <ROOT> [--for SECS] [--poll] [--interval SECS]` | Scans, then keeps the catalog up to date as photos are added, changed, removed or renamed (FR-LIB-02, ADR-0007). Runs until Ctrl-C, or `--for` seconds. | catalog |
 | `leoht verify <ROOT> [--hashes]` | Compares the catalog with the disk; `--hashes` also re-reads every hashed photo. | nothing |
 | `leoht rebuild <ROOT>` | Deletes the catalog and scans from scratch (the normal recovery path). | catalog |
 | `leoht info [ROOT]` | Version, platform, cache location, format support; with a root, its cache folder and counts. | nothing (creates the cache folder if missing) |
@@ -49,7 +50,7 @@ Every document is an object with:
   (renamed or removed field, changed meaning). New fields may be added
   without a bump, so consumers must ignore fields they do not know.
 * `command`: the command that produced it (`scan`, `rebuild`, `list`,
-  `thumbs`, `verify`, `info`).
+  `thumbs`, `verify`, `info`, `watch`).
 
 On error (exit 1) the document is `{"schema_version": 1, "error": "<message>"}`,
 also on stdout; the same message goes to stderr.
@@ -141,3 +142,23 @@ TIFF and WebP have none yet; HEIC is never decoded in Phase 1 or trial builds
 `version`, `os`, `arch`, `cache_root`, `network` (always "none ..."),
 `formats` (each `{format, support, decoded}`), and with a root, `library`
 (`root`, `cache_dir`, `scanned`, `photos`, `damaged`).
+
+### `watch`
+
+The one streaming command: with `--json` it prints **JSON Lines**, one compact
+document per line, flushed as it happens (each line has `schema_version` and
+`"command": "watch"`). The `event` field is:
+
+* `initial_scan`: the scan done after the watcher started (`summary` as for `scan`);
+* `changes`: a batch of file changes was applied (`summary`; only `added`,
+  `updated`, `removed` and `read` are meaningful, and a batch that changed
+  nothing is not reported);
+* `reconcile`: a full safety-net rescan ran (periodic, or after lost events;
+  `summary` as for `scan`);
+* `problem`: the platform watcher reported an error (`message`); a rescan follows.
+
+Changes appear within about 2.5 seconds (300 ms quiet, 2 s at most while
+changes keep coming). `--poll` skips the platform's change notifications and
+re-checks the folder every `--interval` seconds (default 60), for volumes that
+send none. `--for N` stops after `N` seconds with exit code 0; otherwise stop
+with Ctrl-C. Watching only reads the library.

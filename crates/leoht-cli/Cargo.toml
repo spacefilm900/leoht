@@ -17,7 +17,7 @@ path = "src/main.rs"
 leoht-core.workspace = true
 leoht-catalog.workspace = true
 leoht-scan.workspace = true
-leoht-library.workspace = true
+leoht-library = { workspace = true, features = ["watch"] }
 serde_json.workspace = true
 anyhow.workspace = true
 camino.workspace = true

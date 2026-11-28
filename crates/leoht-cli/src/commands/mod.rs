@@ -5,6 +5,7 @@ pub mod list;
 pub mod scan;
 pub mod thumbs;
 pub mod verify;
+pub mod watch;
 
 use anyhow::{Context, Result};
 use camino::Utf8Path;

@@ -33,4 +33,8 @@ pub enum LibraryError {
         /// The library root.
         library: Utf8PathBuf,
     },
+    /// The platform file watcher could not start or stopped.
+    #[cfg(feature = "watch")]
+    #[error("file watching failed: {0}")]
+    Watch(String),
 }

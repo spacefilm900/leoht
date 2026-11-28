@@ -6,7 +6,7 @@ use leoht_core::{
 };
 
 use super::*;
-use crate::SCHEMA_VERSION;
+use crate::{FileState, SCHEMA_VERSION};
 
 fn photo(path: &str, format: PhotoFormat) -> Photo {
     let mut p = Photo::new(RelPath::new(path).unwrap(), format, 42, 1_700_000_000);
@@ -246,4 +246,47 @@ fn failed_replace_keeps_the_previous_catalog() {
             .unwrap()
             .is_some()
     );
+}
+
+#[test]
+fn file_states_under_returns_only_that_folder_and_file() {
+    let mut cat = Catalog::open_in_memory().unwrap();
+    let names = [
+        "a/1.jpg",
+        "a/b/2.jpg",
+        "a/b/c/3.png",
+        "a.jpg",     // sorts next to the folder "a" but is not inside it
+        "a0/4.jpg",  // "a0" sorts right after "a/": must not match
+        "a b/5.jpg", // space sorts before '/'
+        "z.jpg",
+    ];
+    let photos: Vec<_> = names
+        .iter()
+        .map(|n| {
+            photo(
+                n,
+                if n.ends_with("png") {
+                    PhotoFormat::Png
+                } else {
+                    PhotoFormat::Jpeg
+                },
+            )
+        })
+        .collect();
+    cat.upsert_photos(&photos).unwrap();
+    let keys = |prefix: &str| {
+        let mut v: Vec<_> = cat
+            .file_states_under(prefix)
+            .unwrap()
+            .into_keys()
+            .map(|k| k.as_str().to_owned())
+            .collect();
+        v.sort();
+        v
+    };
+    assert_eq!(keys("a"), ["a/1.jpg", "a/b/2.jpg", "a/b/c/3.png"]);
+    assert_eq!(keys("a/b"), ["a/b/2.jpg", "a/b/c/3.png"]);
+    assert_eq!(keys("a.jpg"), ["a.jpg"], "a file is its own prefix");
+    assert_eq!(keys("nothing"), Vec::<String>::new());
+    assert_eq!(keys("").len(), names.len(), "empty prefix means everything");
 }

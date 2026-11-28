@@ -39,6 +39,10 @@ name = "originals"
 path = "originals.rs"
 
 [[test]]
+name = "watch"
+path = "watch.rs"
+
+[[test]]
 name = "unicode_paths"
 path = "unicode_paths.rs"
 
@@ -48,7 +52,7 @@ leoht-catalog.workspace = true
 leoht-scan.workspace = true
 leoht-edit.workspace = true
 leoht-thumb.workspace = true
-leoht-library.workspace = true
+leoht-library = { workspace = true, features = ["watch"] }
 leoht-testkit.workspace = true
 blake3.workspace = true
 camino.workspace = true

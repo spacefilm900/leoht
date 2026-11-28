@@ -154,13 +154,15 @@ fn full_scenario_makes_no_network_attempt() {
     write_metadata_corpus(&root).unwrap();
     let cache = cache.path().to_str().unwrap();
     let leoht = Path::new(env!("CARGO_BIN_EXE_leoht"));
-    let scenario: [&[&str]; 6] = [
+    let scenario: [&[&str]; 7] = [
         &["scan", root.as_str()],
         &["list", root.as_str()],
         &["thumbs", root.as_str()],
         &["verify", "--hashes", root.as_str()],
         &["rebuild", root.as_str()],
         &["info", root.as_str()],
+        // Watches for one second: starts the platform watcher, scans, stops.
+        &["watch", "--for", "1", root.as_str()],
     ];
     for args in scenario {
         let mut full = args.to_vec();
