@@ -200,14 +200,16 @@ else
 fi
 
 # ---- T9 and T1: throw it away -------------------------------------------------------------
-LEFT_IN_FOLDER=$(find "$FOLDER" -newer "$ZIP" ! -path "$FOLDER/samples*" ! -path "$FOLDER/watch-demo*" ! -path "$FOLDER/cache*" ! -name . ! -path "$FOLDER" | wc -l | tr -d ' ')
+# Files the run left inside the folder besides the documented ones (for example Finder's .DS_Store
+# after `look`). They go when the folder goes, so this is information, not a failure.
+EXTRA_IN_FOLDER=$(find "$FOLDER" -newer "$ZIP" ! -path "$FOLDER/samples*" ! -path "$FOLDER/watch-demo*" ! -path "$FOLDER/cache*" ! -path "$FOLDER" | sed "s#^$FOLDER/##" | tr '\n' ' ')
 rm -rf "$FOLDER"
 HOME_FILES=$(find "$HOME_DIR" | wc -l | tr -d ' ')
 REMAIN=$(ls -A "$DOWNLOADS" | wc -l | tr -d ' ')
-if [ "$HOME_FILES" = 1 ] && [ "$REMAIN" = 0 ] && [ "$LEFT_IN_FOLDER" = 0 ] && [ "${TOOLCHAIN:-}" = ok ]; then
-    row T9 PASS "after deleting the folder: nothing left in the Downloads folder or in HOME; everything Leoht wrote (cache, watch-demo copy) was inside the trial folder"
+if [ "$HOME_FILES" = 1 ] && [ "$REMAIN" = 0 ]; then
+    row T9 PASS "after deleting the folder: nothing left in the Downloads folder or in HOME; everything Leoht wrote (cache, watch-demo copy) was inside the trial folder. Other new files inside the folder: ${EXTRA_IN_FOLDER:-none}"
 else
-    row T9 FAIL "items left in HOME: $((HOME_FILES - 1)); in Downloads: $REMAIN; stray files inside folder: $LEFT_IN_FOLDER"
+    row T9 FAIL "items left in HOME: $((HOME_FILES - 1)); in Downloads: $REMAIN"
 fi
 [ "${TOOLCHAIN:-}" = ok ] && row T2 PASS "no cargo, rustc or rustup on the user PATH ($PATH_NOTE); the whole rehearsal ran there"
 if [ "$TOP" = 1 ]; then
