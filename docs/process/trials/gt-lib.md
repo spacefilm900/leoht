@@ -61,7 +61,39 @@ is no download link yet.
 
 ### Rehearsal record
 
-_To be filled in by the final steps of the PR (Linux box rehearsal and macOS CI rehearsal)._
+#### Box rehearsal (Linux x86_64, the machine Master works on)
+
+- Date: 2026-11-28 14:35 UTC
+- Machine: Linux x86_64
+- Zip: leoht-trial-linux-x86_64.zip, 8047506 bytes, sha256 fb00447b8a3a38dfb7af7bd5c53ee37a5eafb6a054703f5ff083176bf848837f
+- Environment: clean folder, empty HOME, private PATH of symlinks to ordinary system tools only (this machine has cargo and rustc in /usr/bin, which a Mac does not), no Rust toolchain, time to first result 1 s
+
+| Requirement | Result | Evidence |
+| --- | --- | --- |
+| T1 | PARTIAL | the zip unpacks to exactly one folder with one command to run. The download link does not exist yet: nothing is published |
+| T2 | PASS | no cargo, rustc or rustup on the user PATH (private PATH of symlinks to ordinary system tools only (this machine has cargo and rustc in /usr/bin, which a Mac does not)); the whole rehearsal ran there |
+| T3 | PASS | 18 JPEG/PNG sample photos, no HEIC, generated from code; provenance entry present in tests/fixtures/PROVENANCE.md |
+| T4 | NOT TESTED | Linux x86_64 is not macOS arm64; not macOS: the xattr part of the line was skipped |
+| T5 | PASS | hash of all sample files and names identical before and after every checklist step (75f1f406ec7426018ff09733b94047f8c33169666597b8463f7c31af65709c31); the copied own-folder test also unchanged |
+| T6 | PASS | 7 items in the checklist (limit 10) |
+| T7 | PASS | one link (725 characters) with the version and platform pre-filled; the trial.md issue template it names exists. Creating a real issue was not tried |
+| T8 | PASS | unzip to first complete result: 1 s (limit 300 s) |
+| T9 | PASS | after deleting the folder: nothing left in the Downloads folder or in HOME; everything Leoht wrote (cache, watch-demo copy) was inside the trial folder |
+| T10 | PASS | the normal build answers `trial feedback` with a usage error (exit 2); the trial zip's binary has the command |
+| Checklist commands | PASS | scan, list, list --damaged, watch-demo, verify, rebuild, info, look, own folder and feedback all behaved as the checklist says |
+
+Not verified by this rehearsal: the real Gatekeeper dialog, a browser download, a person reading the output, and filing a real feedback issue.
+
+How far this counts: it is the same zip layout, `try.sh`, README line, samples and checklist commands, run from a clean folder
+with an empty HOME and no Rust on the PATH, but on **Linux x86_64**, not Apple silicon. It proves the flow, the timing, the
+read-only guarantee, the clean removal and the feedback link. It does **not** prove: that macOS Gatekeeper accepts the
+first-launch line, that the arm64 binary runs on Keith's Mac, that the `open`/`pbcopy` conveniences work, or that a person
+finds the text clear.
+
+#### macOS arm64 rehearsal (CI)
+
+_Pending: recorded below from the `Trial build` workflow run on this PR (job summary and the `leoht-trial-macos-arm64`
+artifact)._
 
 ## Trial issue (draft, not created)
 
