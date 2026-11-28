@@ -5,7 +5,7 @@
   (see "What went wrong" for the clone collision)
 * PRs / issues: part one merged to `main` on 2026-11-28 (Keith's "do merge"): #4 scanner + index;
   #5 thumbnails, CLI, no-network and trial checks; #6 volume tests and performance baselines.
-  Still to come: file watching (FR-LIB-02) and the Gt-LIB trial.
+  File watching (FR-LIB-02) and the Gt-LIB command-line trial are in open PRs (#8 and the trial PR), both awaiting Keith.
 
 _Progress note, updated with each Phase 1 PR. It becomes the Phase 1 narrative at the phase exit (Gn)._
 
@@ -83,6 +83,23 @@ scriptable CLI, and 1k/10k volume baselines (`docs/spec/01-foundations.md`, `doc
   believed. Windows (non-blocking) also failed one new test because of `\\` against `/` in the
   test's own expected list: a test bug.
 
+### PR: Gt-LIB command-line trial build (not published)
+* A `trial` cargo feature on `leoht-cli` adds `leoht trial feedback` (version, build id, platform, cache folder and a
+  pre-filled new-issue link; nothing is sent). Normal builds have no such command; a test pins both directions. `check-trial`
+  now inspects the tree with `--features trial`.
+* `leoht_testkit::trial` draws 18 deterministic sample pictures (sky, hills, sun and an asymmetric red-and-blue corner marker so
+  a wrong rotation shows in a thumbnail; EXIF orientations 1, 3, 6 and 8; PNG screenshots; two damaged files; a note; a hidden
+  folder). Provenance recorded.
+* `cargo xtask package-trial` builds `leoht-trial-macos-arm64.zip` (binary, `try.sh`, README, samples) after the HEIC check on
+  the dependency tree and on the binary (`leoht info`). I wrote a small stored-zip writer rather than add a dependency or rely
+  on a `zip` tool this box lacks (see ADR-0008); `unzip -t` is in its tests.
+* `trial/try.sh` is the whole user interface: guided demo with a before/after fingerprint of the samples, `look` (opens the
+  samples and thumbnails in Finder), `watch-demo`, `feedback`, and a passthrough to `leoht`. Everything Leoht writes goes into
+  `leoht-trial/cache`.
+* `trial/rehearse.sh` plays the first-time user and writes the readiness record (T1 to T10). `.github/workflows/trial.yml` runs
+  it on macOS arm64 and uploads the zip **as a workflow artifact only**. Nothing is published, no issue was created.
+* The checklist (`docs/process/trials/gt-lib.md`) was written from the template: 7 items, about 10 minutes.
+
 ## Prompts and agent patterns
 The executor brief asked for the Phase 1 requirements from the spec, strict adherence to ADR-0003 and the clean-room
 rules, PRs of a reviewable size, no merging, and honest performance numbers ("report actual numbers rather than tuning to
@@ -115,6 +132,15 @@ fake a pass").
   test helper using `unwrap` outside a `#[test]`). Fixed before the first push; noted because it shows the lints doing their job.
 * A first draft of a test helper used a home-made checksum "to avoid a dependency" with a misleading name; replaced with
   BLAKE3 before commit. Small, but exactly the kind of shortcut review should catch.
+* Trial PR: the first draft of the "normal build has no trial command" test failed because `--help` still mentions "trial notes"
+  in the `info` description; the test now looks for a command line, not the word. The first rehearsal run then failed T2
+  ("no toolchain") because this box has `cargo` in `/usr/bin`, so the "stripped PATH" was not stripped: a rehearsal that
+  cannot fail would be worthless, so it now builds a private PATH of symlinks to ordinary tools and says so in its record. I also
+  checked that it can fail (pointing `--normal-binary` at the trial binary turns T10 red).
+* Trial PR: the demo shows a rename as one new photo and one removed photo, and a changed file only as a count (no names).
+  That is how `leoht watch` reports today; it is an honest limitation, not a trial bug, and it is listed for Keith.
+* Trial PR, T7: the requirement says the rehearsal files a test feedback issue. I did not, because creating an issue is an
+  external action I may not take without being asked; the rehearsal checks the link and the template instead and says so.
 
 * CodeRabbit's review of the scanner PR found 17 issues, most of them real: impossible dates (31 April, 29 February
   2023) and out-of-range zone offsets were accepted; a rescan would have deleted the catalog rows of a folder that was

@@ -5,6 +5,7 @@
 //! * `bless`        – regenerate golden-image references after an intended change.
 //! * `check-size`   – enforce the source-file size limits from ADR-0003.
 //! * `check-trial` – fail if the trial build could decode HEIC or ships HEIC samples (FR-LIB-04).
+//! * `package-trial` – build the Gt-LIB trial zip from a built `leoht` binary.
 //! * `ci`           – run the same required checks as CI, locally (needs `cargo-deny`).
 //!
 //! Every command works from the workspace root, whatever folder it is invoked from.
@@ -12,8 +13,10 @@
 // Automation prints progress; the workspace print lints target library crates.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
+mod package;
 mod size;
 mod trial;
+mod zipfile;
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -61,11 +64,20 @@ enum Task {
         #[arg(long, default_value = "leoht-cli")]
         package: String,
         /// Extra features the trial build enables.
-        #[arg(long, value_delimiter = ',')]
+        #[arg(long, value_delimiter = ',', default_value = "trial")]
         features: Vec<String>,
         /// Sample folders shipped with the trial (repo-relative; missing ones are fine).
         #[arg(long = "samples", default_value = "trial/samples")]
         samples: Vec<String>,
+    },
+    /// Build the Gt-LIB trial zip (binary, try.sh, README, sample photos) from a built binary.
+    PackageTrial {
+        /// The `leoht` binary built with `--features trial`.
+        #[arg(long, default_value = "target/release/leoht")]
+        binary: PathBuf,
+        /// Where the staging folder and the zip are written.
+        #[arg(long, default_value = "target/trial")]
+        out: PathBuf,
     },
     /// fmt, clippy, tests, docs, cargo-deny, size and trial checks: the required CI checks.
     Ci,
@@ -100,6 +112,17 @@ fn main() -> Result<()> {
             features,
             samples,
         } => trial::check(&workspace_root(), &package, &features, &samples),
+        Task::PackageTrial { binary, out } => {
+            let root = workspace_root();
+            let absolute = |p: PathBuf| {
+                if p.is_absolute() {
+                    p
+                } else {
+                    std::env::current_dir().map_or(p.clone(), |d| d.join(&p))
+                }
+            };
+            package::run(&root, &absolute(binary), &absolute(out)).map(|_| ())
+        }
         Task::Ci => {
             run("cargo", &["fmt", "--all", "--check"], &[])?;
             run(
@@ -142,7 +165,7 @@ fn main() -> Result<()> {
             trial::check(
                 &workspace_root(),
                 "leoht-cli",
-                &[],
+                &["trial".to_owned()],
                 &["trial/samples".to_owned()],
             )
         }

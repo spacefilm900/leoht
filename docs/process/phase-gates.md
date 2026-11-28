@@ -56,6 +56,13 @@ A trial that fails any item below is not ready to hand to Keith. Master checks e
 macOS user account or fresh runner and with no prior setup, and records the result (pass/fail per item and the time taken)
 in the issue. The rehearsal is the evidence that T1 to T10 hold.
 
+**Scripted rehearsal and what it cannot cover.** `trial/rehearse.sh` (run by `.github/workflows/trial.yml` on macOS arm64) plays
+the first-time user for a command-line trial and writes the record. It cannot show the real Gatekeeper dialog, a browser
+download or a person reading the output, and it does not file a feedback issue (creating an issue is an external action that
+needs Keith's say-so), so for T7 it checks that the link is well-formed and names an existing template. Where the script
+cannot show a requirement, the record says "NOT TESTED" or "PARTIAL" instead of passing it. First trial: Gt-LIB,
+`docs/process/trials/gt-lib.md`, ADR-0008.
+
 ## Phase 1 entry criteria (G1)
 - [x] G0a closed (name cleared as a working name, 2026-11-28) and G0b complete (branch protection requiring `CI OK`, CodeRabbit active and has reviewed a PR)
 - [ ] Scaffold PR merged; `CI OK` green on `main` (macOS `macos-15` and Linux required)

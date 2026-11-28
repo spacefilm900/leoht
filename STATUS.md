@@ -40,7 +40,7 @@ G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes
 | SQ-6: sample photos | **Decided 2026-11-27:** Keith supplies them; published under the repo licence (MIT); GPS and personal metadata stripped before commit. **Slot open until he provides them** (FR-FND-14) |
 | OQ-2 to OQ-6, SQ-3 (defaults in the spec) | **Default applied, may revisit** (Keith did not object 2026-11-27); G-import gate stands |
 | OQ-1: Picasa metadata import | **Decided by Keith 2026-11-27:** read-only importer, Phase 6 or later, gated on a legal review (gate G-import) |
-| Early feature trials (Gt): each feature group ships as a rough trial Keith tries on his Apple Silicon Mac before polish; every trial must be very easy to run (`docs/process/phase-gates.md`) | **Adopted 2026-11-27** at Keith's request; first trial to be scheduled with the first feature group |
+| Early feature trials (Gt): each feature group ships as a rough trial Keith tries on his Apple Silicon Mac before polish; every trial must be very easy to run (`docs/process/phase-gates.md`) | **Adopted 2026-11-27** at Keith's request. First trial, Gt-LIB (command-line library engine): built and rehearsed in an open PR (`docs/process/trials/gt-lib.md`, ADR-0008); **not published**, waiting for Keith to see the PR and sign off on publishing |
 | Focused-core quality bar (Core Principle 6): define measurable bars for organise, view, crop and adjust before widening scope | Open (define during Phase 1–3 planning) |
 | Choose and set up a CLA (and CLA bot); until then outside PRs are not merged (ADR-0005) | Open |
 | IP-lawyer review before any commercial release: HEVC patents, RAW licences, trademark, CLA wording, paid-edition structure (ADR-0005) | Open (not needed for development) |

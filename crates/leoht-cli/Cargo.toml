@@ -13,6 +13,11 @@ publish.workspace = true
 name = "leoht"
 path = "src/main.rs"
 
+[features]
+# The trial build (gate Gt, requirement T10): adds `leoht trial feedback`. Off in normal
+# builds, on in the trial zip. It must never enable HEIC decoding (`cargo xtask check-trial`).
+trial = []
+
 [dependencies]
 leoht-core.workspace = true
 leoht-catalog.workspace = true

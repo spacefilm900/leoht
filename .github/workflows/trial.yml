@@ -1,0 +1,83 @@
+# Gt-LIB command-line trial build (docs/process/trials/gt-lib.md).
+#
+# Builds the trial binary (`--features trial`) on macOS arm64, packages it with try.sh, the README
+# and the generated sample photos into leoht-trial-macos-arm64.zip, checks it (no HEIC decoding,
+# SQ-1), then plays the first-time user in a clean folder with a stripped PATH and the macOS
+# quarantine mark (trial/rehearse.sh, requirements T1 to T10 of docs/process/phase-gates.md).
+#
+# THE ZIP IS A WORKFLOW ARTIFACT ONLY. This workflow never creates a release, a tag, an issue or
+# any public download; publishing the trial is a separate decision by Keith.
+#
+# Not part of `CI OK` (it needs a whole extra Rust release build); it runs on PRs that touch the
+# trial, the CLI or the packaging, and on demand.
+name: Trial build
+
+on:
+  pull_request:
+    paths:
+      - "trial/**"
+      - "crates/leoht-cli/**"
+      - "crates/leoht-testkit/**"
+      - "xtask/**"
+      - "docs/process/trials/**"
+      - "tests/fixtures/PROVENANCE.md"
+      - "Cargo.lock"
+      - ".github/workflows/trial.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  trial-zip:
+    name: trial zip and cold-start rehearsal (macOS arm64)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build the normal binary (no trial feature)
+        run: |
+          cargo build --release -p leoht-cli
+          cp target/release/leoht "$RUNNER_TEMP/leoht-normal"
+
+      - name: Build the trial binary (--features trial)
+        env:
+          LEOHT_BUILD_ID: ${{ github.sha }}
+        run: cargo build --release -p leoht-cli --features trial
+
+      - name: Package the trial zip (checks HEIC exclusion first)
+        run: cargo xtask package-trial --binary target/release/leoht --out target/trial
+
+      - name: Cold-start rehearsal
+        run: |
+          trial/rehearse.sh target/trial/leoht-trial-macos-arm64.zip \
+            --normal-binary "$RUNNER_TEMP/leoht-normal" \
+            --report target/trial/rehearsal.md
+          cat target/trial/rehearsal.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Trial feature tests (trial build) and normal-build test
+        run: |
+          cargo test -p leoht-cli --test trial --features trial
+          cargo test -p leoht-cli --test trial
+
+      # An artifact only: visible to people with access to this repository for 14 days.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: leoht-trial-macos-arm64
+          path: |
+            target/trial/leoht-trial-macos-arm64.zip
+            target/trial/rehearsal.md
+          retention-days: 14
+          if-no-files-found: error

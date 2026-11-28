@@ -1600,6 +1600,7 @@ dependencies = [
  "camino",
  "clap",
  "leoht-testkit",
+ "serde_json",
  "tempfile",
 ]
 
