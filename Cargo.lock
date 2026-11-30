@@ -780,6 +780,7 @@ dependencies = [
  "leoht-scan",
  "leoht-testkit",
  "leoht-thumb",
+ "notify",
  "tempfile",
  "thiserror",
  "tracing",

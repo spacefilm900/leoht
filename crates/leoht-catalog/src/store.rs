@@ -1,6 +1,5 @@
 //! Reading and writing photo rows.
 
-use std::collections::HashMap;
 use std::time::Duration;
 
 use camino::Utf8Path;
@@ -14,20 +13,9 @@ use crate::{CatalogError, migrations};
 /// before giving up. Readers in WAL mode never wait for writers.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// The file-system facts a rescan compares to decide whether a file changed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FileState {
-    /// Size in bytes.
-    pub size_bytes: u64,
-    /// Whole seconds of the modification time.
-    pub modified_unix_secs: i64,
-    /// Nanoseconds of the modification time.
-    pub modified_nanos: u32,
-}
-
 /// An open catalog database.
 pub struct Catalog {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 impl Catalog {
@@ -132,30 +120,6 @@ impl Catalog {
         let mut out = Vec::new();
         while let Some(row) = rows.next()? {
             out.push(photo_from_row(row)?);
-        }
-        Ok(out)
-    }
-
-    /// Size and modification time of every indexed file, keyed by path: what an
-    /// incremental rescan compares against the disk.
-    ///
-    /// # Errors
-    /// SQLite failure, or a corrupt row.
-    pub fn file_states(&self) -> Result<HashMap<RelPath, FileState>, CatalogError> {
-        let mut stmt = self
-            .conn
-            .prepare("SELECT path, size_bytes, modified_unix_secs, modified_nanos FROM photos")?;
-        let mut rows = stmt.query([])?;
-        let mut out = HashMap::new();
-        while let Some(row) = rows.next()? {
-            let path: String = row.get(0)?;
-            let size: i64 = row.get(1)?;
-            let state = FileState {
-                size_bytes: u64::try_from(size).unwrap_or(0),
-                modified_unix_secs: row.get(2)?,
-                modified_nanos: row.get(3)?,
-            };
-            out.insert(RelPath::new(path)?, state);
         }
         Ok(out)
     }

@@ -12,7 +12,8 @@ publish.workspace = true
 [features]
 default = []
 # Live filesystem watching. Off by default: heavier dependency tree, platform
-# backends (FSEvents on macOS, inotify on Linux). Phase 1 turns this on.
+# backends (FSEvents on macOS, inotify on Linux). Used by `leoht-library`'s
+# `watch` feature and therefore by the CLI.
 watch = ["dep:notify"]
 
 [dependencies]

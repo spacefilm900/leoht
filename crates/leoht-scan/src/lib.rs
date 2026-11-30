@@ -9,6 +9,7 @@
 
 mod config;
 mod error;
+mod filter;
 mod hash;
 mod probe;
 mod walk;
@@ -21,9 +22,10 @@ use leoht_core::Photo;
 
 pub use config::{CONFIG_FILE, CONFIG_VERSION, LibraryConfig};
 pub use error::ScanError;
+pub use filter::PathFilter;
 pub use hash::hash_file;
 pub use probe::{MAX_PIXELS, PROBE_VERSION, embedded_preview, matches_format, probe_file};
-pub use walk::{FoundFile, SkipReason, Skipped, walk_library};
+pub use walk::{FoundFile, SkipReason, Skipped, walk_library, walk_subtree};
 
 #[cfg(feature = "watch")]
 pub use watch::watch_library;

@@ -40,6 +40,20 @@ impl Output {
         }
     }
 
+    /// One line of a streaming command (`watch`): one compact JSON document per
+    /// line (JSON Lines) with `--json`, otherwise the `human` text.
+    pub fn line(&self, command: &str, body: Value, human: &str) {
+        if self.json {
+            let mut doc = json!({ "schema_version": SCHEMA_VERSION, "command": command });
+            if let (Some(doc), Value::Object(body)) = (doc.as_object_mut(), body) {
+                doc.extend(body);
+            }
+            println!("{doc}");
+        } else {
+            println!("{human}");
+        }
+    }
+
     /// A transient progress line on stderr (terminal only).
     pub fn progress(&self, line: &str) {
         if self.progress {

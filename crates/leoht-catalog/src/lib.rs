@@ -11,8 +11,10 @@
 mod error;
 mod migrations;
 mod row;
+mod states;
 mod store;
 
 pub use error::CatalogError;
 pub use migrations::SCHEMA_VERSION;
-pub use store::{Catalog, FileState};
+pub use states::FileState;
+pub use store::Catalog;

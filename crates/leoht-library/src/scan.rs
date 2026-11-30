@@ -1,10 +1,12 @@
 //! Incremental scanning into the catalog.
 
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use camino::Utf8Path;
+use leoht_catalog::FileState;
 use leoht_core::{Photo, RelPath};
-use leoht_scan::{LibraryConfig, PROBE_VERSION, SkipReason, Skipped, probe_file, walk_library};
+use leoht_scan::{LibraryConfig, PROBE_VERSION, SkipReason, Skipped, probe_file, walk_subtree};
 
 use crate::{Library, LibraryError};
 
@@ -67,11 +69,52 @@ impl Library {
             != Some(PROBE_VERSION.to_string().as_str());
         let mut known = self.catalog.file_states()?;
         let mut summary = ScanSummary::default();
+        let root = self.paths.root.clone();
+        let skipped = self.sync_tree(
+            &config,
+            &root,
+            &mut known,
+            reprobe_all,
+            &mut summary,
+            &mut progress,
+        )?;
+        let retained = self.remove_gone(&known, &skipped, &mut summary)?;
+        // Retained rows were not re-probed. If the probe rules changed, keep the
+        // old version recorded so the next complete scan re-probes everything.
+        if retained == 0 {
+            self.catalog
+                .set_info(PROBE_VERSION_KEY, &PROBE_VERSION.to_string())?;
+        }
+        summary.damaged = self.catalog.damaged_count()?;
+        summary.skipped = skipped;
+        summary.elapsed = start.elapsed();
+        tracing::info!(
+            found = summary.found,
+            probed = summary.probed,
+            removed = summary.removed,
+            elapsed_ms = summary.elapsed.as_millis(),
+            "scan finished"
+        );
+        Ok(summary)
+    }
+
+    /// Walks the folder `start` (the library root, or a folder inside it),
+    /// probes new and changed files into the catalog in batches, and removes
+    /// from `known` every row whose file it saw. What is left in `known`
+    /// afterwards is what the walk did not find.
+    pub(crate) fn sync_tree(
+        &mut self,
+        config: &LibraryConfig,
+        start: &Utf8Path,
+        known: &mut HashMap<RelPath, FileState>,
+        reprobe_all: bool,
+        summary: &mut ScanSummary,
+        progress: &mut impl FnMut(Progress),
+    ) -> Result<Vec<Skipped>, LibraryError> {
         let mut batch: Vec<Photo> = Vec::with_capacity(BATCH_SIZE);
         let mut failure: Option<LibraryError> = None;
         let catalog = &mut self.catalog;
-
-        let skipped = walk_library(&self.paths.root, &config, |found| {
+        let skipped = walk_subtree(&self.paths.root, start, config, |found| {
             if failure.is_some() {
                 return;
             }
@@ -114,36 +157,28 @@ impl Library {
             found: summary.found,
             committed: summary.probed,
         });
+        Ok(skipped)
+    }
 
-        // Rows under an entry the walk could not read are not "gone": the
-        // folder may be briefly unreadable (permissions, a sleeping disk).
-        // Keep them; a later complete scan reconciles them.
-        let protected = unreadable_prefixes(&self.paths.root, &skipped);
+    /// Removes the rows left in `known` (their files were not found), except
+    /// rows under an entry the walk could not read: that folder may be briefly
+    /// unreadable (permissions, a sleeping disk), so they are kept for a later
+    /// complete scan to reconcile. Returns how many rows were kept.
+    pub(crate) fn remove_gone(
+        &mut self,
+        known: &HashMap<RelPath, FileState>,
+        skipped: &[Skipped],
+        summary: &mut ScanSummary,
+    ) -> Result<usize, LibraryError> {
+        let protected = unreadable_prefixes(&self.paths.root, skipped);
         let gone: Vec<_> = known
             .keys()
             .filter(|rel| !is_protected(rel, protected.as_deref()))
             .cloned()
             .collect();
-        let retained = known.len() - gone.len();
         self.catalog.remove_photos(&gone)?;
-        // Retained rows were not re-probed. If the probe rules changed, keep the
-        // old version recorded so the next complete scan re-probes everything.
-        if retained == 0 {
-            self.catalog
-                .set_info(PROBE_VERSION_KEY, &PROBE_VERSION.to_string())?;
-        }
-        summary.removed = gone.len();
-        summary.damaged = self.catalog.damaged_count()?;
-        summary.skipped = skipped;
-        summary.elapsed = start.elapsed();
-        tracing::info!(
-            found = summary.found,
-            probed = summary.probed,
-            removed = summary.removed,
-            elapsed_ms = summary.elapsed.as_millis(),
-            "scan finished"
-        );
-        Ok(summary)
+        summary.removed += gone.len();
+        Ok(known.len() - gone.len())
     }
 
     /// True once a scan has completed for this catalog (a fresh or rebuilt

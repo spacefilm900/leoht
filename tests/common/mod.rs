@@ -3,6 +3,8 @@
 // Test helpers: panicking with a message is the right failure mode here.
 #![allow(clippy::expect_used, dead_code)]
 
+pub mod session;
+
 use std::collections::BTreeMap;
 use std::time::SystemTime;
 
