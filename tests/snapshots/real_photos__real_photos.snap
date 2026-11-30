@@ -1,0 +1,43 @@
+---
+source: tests/real_photos.rs
+expression: table
+---
+Caribbean - Canon/IK7A5660.JPG | Jpeg | 2048x1365 o1 | 2025-04-04T10:44:33 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Caribbean - Canon/IK7A5665.JPG | Jpeg | 2048x1365 o1 | 2025-04-04T11:54:00 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Caribbean - Canon/IK7A5718.JPG | Jpeg | 2048x1365 o1 | 2025-04-06T05:48:44 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Caribbean - Canon/IK7A5719.JPG | Jpeg | 2048x1365 o6 | 2025-04-06T05:50:31 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Caribbean - Canon/IK7A5720.JPG | Jpeg | 2048x1365 o1 | 2025-04-06T05:50:43 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Caribbean - Canon/IK7A5725.JPG | Jpeg | 2048x1365 o1 | 2025-04-06T05:53:17 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Caribbean - Canon/IK7A5743.JPG | Jpeg | 2048x1365 o1 | 2025-04-06T05:55:46 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Caribbean - Canon/IK7A5803.JPG | Jpeg | 2048x1365 o1 | 2025-04-06T06:07:41 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Caribbean - Canon/IK7A5812.JPG | Jpeg | 2048x1365 o1 | 2025-04-06T06:21:15 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Caribbean - Canon/IK7A6014.JPG | Jpeg | 2048x1365 o1 | 2025-04-07T11:19:25 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Croatia - iPhone/IMG_1058.jpeg | Jpeg | 2048x1536 o1 | 2026-09-02T20:01:09 ExifOriginal +02:00 | Apple iPhone 16 Pro Max | iPhone 16 Pro Max back triple camera 2.22mm f/2.2 | icc:Display P3
+Croatia - iPhone/IMG_1087.jpeg | Jpeg | 2048x1536 o1 | 2026-09-03T11:58:08 ExifOriginal +02:00 | Apple iPhone 16 Pro Max | iPhone 16 Pro Max back triple camera 6.765mm f/1.78 | icc:Display P3
+Croatia - iPhone/IMG_1101.jpeg | Jpeg | 2048x1536 o1 | 2026-09-03T11:59:10 ExifOriginal +02:00 | Apple iPhone 16 Pro Max | iPhone 16 Pro Max back triple camera 15.66mm f/2.8 | icc:Display P3
+Croatia - iPhone/IMG_1102.jpeg | Jpeg | 2048x1536 o1 | 2026-09-03T12:03:22 ExifOriginal +02:00 | Apple iPhone 16 Pro Max | iPhone 16 Pro Max back triple camera 6.765mm f/1.78 | icc:Display P3
+Croatia - iPhone/IMG_1171.jpeg | Jpeg | 2048x1536 o6 | 2026-09-05T13:25:21 ExifOriginal +02:00 | Apple iPhone 16 Pro Max | iPhone 16 Pro Max back triple camera 6.765mm f/1.78 | icc:Display P3
+Croatia - iPhone/IMG_1189.jpeg | Jpeg | 2048x1536 o1 | 2026-09-05T19:05:22 ExifOriginal +02:00 | Apple iPhone 16 Pro Max | iPhone 16 Pro Max back triple camera 6.765mm f/1.78 | icc:Display P3
+Italy - Canon EOS5D/IK7A0485.JPG | Jpeg | 2048x1365 o1 | 2024-07-09T02:08:11 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Italy - Canon EOS5D/IK7A0546.JPG | Jpeg | 2048x1365 o6 | 2024-07-10T04:11:23 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Italy - Canon EOS5D/IK7A0569.JPG | Jpeg | 2048x1365 o1 | 2024-07-11T00:10:26 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Italy - Canon EOS5D/IK7A0799.JPG | Jpeg | 2048x1365 o1 | 2024-07-13T00:40:37 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Italy - Canon EOS5D/IK7A0865.JPG | Jpeg | 2048x1365 o1 | 2024-07-13T00:53:58 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Italy - Canon EOS5D/IK7A0867.JPG | Jpeg | 2048x1365 o1 | 2024-07-13T00:54:03 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Italy - Canon EOS5D/IK7A0875.JPG | Jpeg | 2048x1365 o6 | 2024-07-13T00:56:20 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Italy - Canon EOS5D/IK7A0892.JPG | Jpeg | 2048x1365 o6 | 2024-07-13T01:00:33 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Mixed - HEIC/IMG_7452.HEIC | Heic | 2048x1536 o6 | 2024-08-21T15:03:21 ExifOriginal +01:00 | Apple iPhone 12 Pro Max | iPhone 12 Pro Max back triple camera 5.1mm f/1.6 | untagged
+Mixed - HEIC/IMG_7455.HEIC | Heic | 2048x1536 o1 | 2024-08-21T15:04:21 ExifOriginal +01:00 | Apple iPhone 12 Pro Max | iPhone 12 Pro Max back triple camera 5.1mm f/1.6 | untagged
+Mixed - HEIC/IMG_7459.HEIC | Heic | 2048x1536 o6 | 2024-08-21T15:04:48 ExifOriginal +01:00 | Apple iPhone 12 Pro Max | iPhone 12 Pro Max back triple camera 7.5mm f/2.2 | untagged
+Mixed - HEIC/IMG_7486.HEIC | Heic | 2048x1536 o1 | 2024-08-21T15:17:40 ExifOriginal +01:00 | Apple iPhone 12 Pro Max | iPhone 12 Pro Max back triple camera 5.1mm f/1.6 | untagged
+Mixed - HEIC/IMG_7490.HEIC | Heic | 2048x1536 o1 | 2024-08-21T15:18:52 ExifOriginal +01:00 | Apple iPhone 12 Pro Max | iPhone 12 Pro Max back triple camera 5.1mm f/1.6 | untagged
+Mixed - HEIC/IMG_7497.HEIC | Heic | 2048x1536 o6 | 2024-08-21T15:26:01 ExifOriginal +01:00 | Apple iPhone 12 Pro Max | iPhone 12 Pro Max back triple camera 5.1mm f/1.6 | untagged
+Svalbard - Canon EOS5D/IK7A2435.JPG | Jpeg | 2048x1365 o1 | 2024-06-10T06:36:12 ExifOriginal | Canon Canon EOS 5D Mark IV | EF100-400mm f/4.5-5.6L IS USM | srgb
+Svalbard - Canon EOS5D/IK7A2492.JPG | Jpeg | 2048x1365 o1 | 2024-06-10T07:04:25 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Svalbard - Canon EOS5D/IK7A2509.JPG | Jpeg | 2048x1365 o1 | 2024-06-10T07:12:24 ExifOriginal | Canon Canon EOS 5D Mark IV | EF24-105mm f/4L IS II USM | srgb
+Svalbard - Sony/DSC02531.JPG | Jpeg | 2048x1365 o1 | 2024-06-11T10:54:40 ExifOriginal +01:00 | SONY DSC-RX100M5 | - | srgb
+Svalbard - Sony/DSC02550.JPG | Jpeg | 2048x1365 o1 | 2024-06-11T10:56:58 ExifOriginal +01:00 | SONY DSC-RX100M5 | - | srgb
+Svalbard - Sony/DSC02639.JPG | Jpeg | 2048x1365 o1 | 2024-06-11T11:09:43 ExifOriginal +01:00 | SONY DSC-RX100M5 | - | srgb
+Svalbard - Sony/DSC02755.JPG | Jpeg | 2048x1365 o1 | 2024-06-11T16:40:32 ExifOriginal +01:00 | SONY DSC-RX100M5 | - | srgb
+Svalbard - Sony/DSC02781.JPG | Jpeg | 2048x1365 o1 | 2024-06-11T16:53:35 ExifOriginal +01:00 | SONY DSC-RX100M5 | - | srgb
+Svalbard - Sony/DSC02832.JPG | Jpeg | 2048x1365 o1 | 2024-06-11T17:25:10 ExifOriginal +01:00 | SONY DSC-RX100M5 | - | srgb

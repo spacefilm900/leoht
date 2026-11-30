@@ -39,6 +39,14 @@ name = "originals"
 path = "originals.rs"
 
 [[test]]
+name = "gap_corpus"
+path = "gap_corpus.rs"
+
+[[test]]
+name = "real_photos"
+path = "real_photos.rs"
+
+[[test]]
 name = "watch"
 path = "watch.rs"
 

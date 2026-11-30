@@ -22,6 +22,10 @@ pub struct LibrarySpec {
     pub width: u32,
     /// Pixel height of generated JPEG and PNG files.
     pub height: u32,
+    /// Peak amplitude of per-pixel random noise added to the gradient (0 = none).
+    /// Noise makes the files compress like real photographs (a smooth gradient
+    /// gives a JPEG a few hundred bytes), so file sizes and decode times are realistic.
+    pub noise: u8,
     /// Give JPEGs camera-like EXIF (date, camera, orientation, a 160x120
     /// embedded preview), so scans exercise the metadata path.
     pub exif: bool,
@@ -36,6 +40,7 @@ impl Default for LibrarySpec {
             photos_per_folder: 100,
             width: 16,
             height: 16,
+            noise: 0,
             exif: false,
         }
     }
@@ -54,6 +59,25 @@ impl LibrarySpec {
             width: 640,
             height: 480,
             exif: true,
+            ..Self::default()
+        }
+    }
+}
+
+impl LibrarySpec {
+    /// A library of full-size camera files: 24-megapixel (6720x4480) noisy JPEGs with
+    /// camera-like EXIF, about 8 MB each, like the 5D Mark IV files of the real sample
+    /// photos. For full-size performance checks on CI without committing any photo; at a few
+    /// hundred milliseconds per file to write, keep `count` to tens.
+    #[must_use]
+    pub fn camera(count: usize) -> Self {
+        Self {
+            count,
+            width: 6720,
+            height: 4480,
+            noise: 8,
+            exif: true,
+            photos_per_folder: 20,
             ..Self::default()
         }
     }
@@ -233,6 +257,40 @@ mod tests {
             exif.get_field(exif::Tag::JPEGInterchangeFormat, exif::In::THUMBNAIL)
                 .is_some()
         );
+    }
+
+    #[test]
+    fn noise_makes_files_compress_like_photographs_and_zero_noise_changes_nothing() {
+        let size_of = |noise| {
+            let dir = tempfile::tempdir().unwrap();
+            let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
+            let spec = LibrarySpec {
+                count: 1,
+                width: 320,
+                height: 240,
+                noise,
+                ..LibrarySpec::default()
+            };
+            generate_library(&root, &spec).unwrap();
+            let file = walk_files(&root).pop().unwrap();
+            fs::metadata(file).unwrap().len()
+        };
+        let (smooth, noisy) = (size_of(0), size_of(8));
+        assert!(noisy > smooth * 2, "{smooth} bytes smooth, {noisy} noisy");
+        assert_eq!(size_of(8), noisy, "noise is deterministic");
+    }
+
+    fn walk_files(dir: &Utf8Path) -> Vec<Utf8PathBuf> {
+        let mut out = Vec::new();
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = Utf8PathBuf::from_path_buf(entry.unwrap().path()).unwrap();
+            if path.is_dir() {
+                out.extend(walk_files(&path));
+            } else {
+                out.push(path);
+            }
+        }
+        out
     }
 
     #[test]

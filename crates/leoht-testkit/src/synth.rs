@@ -11,7 +11,7 @@ const PREVIEW: (u32, u32) = (160, 120);
 
 /// A smooth gradient between seeded endpoints: cheap and deterministic
 /// (it compresses unlike a real photo, which is fine for volume tests).
-fn random_image(rng: &mut SplitMix64, width: u32, height: u32) -> RgbImage {
+fn random_image(rng: &mut SplitMix64, width: u32, height: u32, noise: u8) -> RgbImage {
     // Six random bytes = a start and an end value for each of R, G, B.
     let ends = rng.next_u64().to_le_bytes();
     // Linear blend between `ends[2*ch]` and `ends[2*ch + 1]` at position `pos` of `len`.
@@ -22,11 +22,26 @@ fn random_image(rng: &mut SplitMix64, width: u32, height: u32) -> RgbImage {
         let step = span * u64::from(pos) / u64::from(len.max(2) - 1);
         u8::try_from(base + step).unwrap_or(u8::MAX)
     };
+    // Noise is drawn only when asked for, so noise-free libraries keep their exact bytes.
+    let jitter = |v: u8, r: u8| {
+        let span = u16::from(noise) * 2 + 1;
+        let delta = i16::try_from(u16::from(r) % span).unwrap_or(0) - i16::from(noise);
+        u8::try_from((i16::from(v) + delta).clamp(0, 255)).unwrap_or(v)
+    };
     RgbImage::from_fn(width, height, |x, y| {
-        image::Rgb([
+        let px = [
             blend(0, x, width),
             blend(1, y, height),
             blend(2, u32::midpoint(x, y), u32::midpoint(width, height)),
+        ];
+        if noise == 0 {
+            return image::Rgb(px);
+        }
+        let r = rng.next_u64().to_le_bytes();
+        image::Rgb([
+            jitter(px[0], r[0]),
+            jitter(px[1], r[1]),
+            jitter(px[2], r[2]),
         ])
     })
 }
@@ -71,7 +86,7 @@ pub fn encode_jpeg(
     spec: &LibrarySpec,
     index: usize,
 ) -> Result<Vec<u8>, TestkitError> {
-    let img = random_image(rng, spec.width, spec.height);
+    let img = random_image(rng, spec.width, spec.height, spec.noise);
     if spec.exif {
         let small = image::imageops::thumbnail(&img, PREVIEW.0, PREVIEW.1);
         let preview = fixtures::jpeg(&small, None, None)?;
@@ -90,7 +105,7 @@ pub fn encode_jpeg(
 
 /// A PNG of the spec's size.
 pub fn encode_png(rng: &mut SplitMix64, spec: &LibrarySpec) -> Result<Vec<u8>, TestkitError> {
-    let img = random_image(rng, spec.width, spec.height);
+    let img = random_image(rng, spec.width, spec.height, spec.noise);
     let mut out = Vec::new();
     PngEncoder::new(&mut out).write_image(
         img.as_raw(),

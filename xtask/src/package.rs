@@ -79,6 +79,17 @@ pub fn run(root: &Path, binary: &Path, out_dir: &Path) -> Result<PathBuf> {
             0o644,
         ));
     }
+    let heic = trial::heif_entries(
+        entries
+            .iter()
+            .map(|e| (e.name.as_str(), e.bytes.as_slice())),
+    );
+    if !heic.is_empty() {
+        bail!(
+            "the trial zip must not contain HEIC/HEIF files (FR-LIB-04, SQ-1): {}",
+            heic.join(", ")
+        );
+    }
     let zip = out_dir.join(zip_name());
     fs::write(&zip, zipfile::build(&entries)?)?;
     println!(

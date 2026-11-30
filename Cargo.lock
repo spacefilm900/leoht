@@ -1599,6 +1599,7 @@ dependencies = [
  "anyhow",
  "camino",
  "clap",
+ "kamadak-exif",
  "leoht-testkit",
  "serde_json",
  "tempfile",

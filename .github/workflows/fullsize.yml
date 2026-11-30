@@ -1,0 +1,92 @@
+# Full-size camera files (FR-FND-07, FR-LIB-09): scan, thumbnails and memory on
+# 24-megapixel JPEGs, the size real cameras write, which the volume library
+# (640x480, about 20 KB) does not exercise.
+#
+# Nothing is committed: `cargo xtask gen-library --camera` writes noisy 6720x4480 JPEGs of
+# about 8 MB each with camera-like EXIF (the same shape as Keith's Canon EOS 5D Mark IV files).
+# Keith's own full-size originals are measured on a developer machine only.
+#
+# Advisory, like Volume: not part of `CI OK`, no budgets enforced. Results go to the job
+# summary and the `fullsize-<os>` artifact. Runs when this file changes and on demand.
+name: Full-size
+
+on:
+  pull_request:
+    paths: [".github/workflows/fullsize.yml", "crates/leoht-testkit/**"]
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "Number of 24 MP photos to generate (about 8 MB each)"
+        required: true
+        default: "60"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fullsize-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  COUNT: ${{ github.event.inputs.count || '60' }}
+
+jobs:
+  fullsize:
+    name: full-size (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: macos-15
+            time_cmd: /usr/bin/time -l
+          - os: ubuntu-latest
+            platform: ubuntu
+            time_cmd: /usr/bin/time -v
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: GNU time (Linux)
+        if: runner.os == 'Linux'
+        run: command -v /usr/bin/time || sudo apt-get install -y -qq time
+      - name: Build (release)
+        run: cargo build --release -p leoht-cli -p xtask
+      - name: Generate full-size photos
+        run: target/release/xtask gen-library --camera --count "$COUNT" --out "$RUNNER_TEMP/camera"
+      - name: Measure
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p perf-results
+          lib="$RUNNER_TEMP/camera"
+          du -sk "$lib" | awk '{printf "library: %d photos, %.0f MB\n", ENVIRON["COUNT"], $1/1024}' | tee perf-results/summary.txt
+          echo "cpus: $(getconf _NPROCESSORS_ONLN)" | tee -a perf-results/summary.txt
+          n=0
+          for cmd in "scan" "thumbs" "scan" "verify --hashes" "list --json"; do
+            n=$((n + 1))
+            name="$n-$(echo "$cmd" | tr ' ' '-')"
+            ${{ matrix.time_cmd }} target/release/leoht --cache-dir "$RUNNER_TEMP/cache" $cmd "$lib" \
+              > /dev/null 2> "perf-results/$name.txt" || true
+            wall=$(grep -Ei 'elapsed \(wall clock\)|real' "perf-results/$name.txt" | head -1 | sed 's/^[[:space:]]*//')
+            rss=$(grep -Ei 'maximum resident set size' "perf-results/$name.txt" | sed 's/^[[:space:]]*//')
+            echo "leoht $cmd: $wall | $rss" | tee -a perf-results/summary.txt
+          done
+      - name: Job summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Full-size (${{ matrix.platform }}); RSS: macOS bytes, Linux KiB"
+            echo '```'; cat perf-results/summary.txt 2>/dev/null || echo "no results"; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fullsize-${{ matrix.platform }}
+          path: perf-results/

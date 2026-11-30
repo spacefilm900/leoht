@@ -68,21 +68,39 @@ pub fn violations(tree: &str, list: &Forbidden) -> Vec<String> {
     found.into_iter().collect()
 }
 
-/// True if `path` looks like a HEIF-family file by extension or content.
-pub fn is_heif(path: &Path) -> bool {
-    let by_ext = path
+/// True if a file called `name` holding `bytes` looks like a HEIF-family file, by
+/// extension or by content (the ISO-BMFF `ftyp` brand).
+pub fn is_heif_data(name: &str, bytes: &[u8]) -> bool {
+    let by_ext = Path::new(name)
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| HEIF_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()));
-    let by_content = fs::read(path).is_ok_and(|bytes| {
-        bytes.get(4..8) == Some(b"ftyp")
-            && bytes.get(8..bytes.len().min(64)).is_some_and(|brands| {
-                brands
-                    .chunks(4)
-                    .any(|b| HEIF_BRANDS.iter().any(|h| *h == b))
-            })
-    });
+    let by_content = bytes.get(4..8) == Some(b"ftyp")
+        && bytes.get(8..bytes.len().min(64)).is_some_and(|brands| {
+            brands
+                .chunks(4)
+                .any(|b| HEIF_BRANDS.iter().any(|h| *h == b))
+        });
     by_ext || by_content
+}
+
+/// True if `path` looks like a HEIF-family file by extension or content.
+pub fn is_heif(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| HEIF_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+        || fs::read(path).is_ok_and(|bytes| is_heif_data("", &bytes))
+}
+
+/// The names of zip entries that are HEIC/HEIF files. The real-photo fixtures include
+/// HEIC copies (`tests/fixtures/real-photos`, non-trial only); this is the last line of
+/// defence if the packaging ever picks them up (FR-LIB-04, SQ-1).
+pub fn heif_entries<'a>(entries: impl IntoIterator<Item = (&'a str, &'a [u8])>) -> Vec<String> {
+    entries
+        .into_iter()
+        .filter(|(name, bytes)| is_heif_data(name, bytes))
+        .map(|(name, _)| name.to_owned())
+        .collect()
 }
 
 fn heif_files(dir: &Path, out: &mut Vec<String>) -> Result<()> {
@@ -175,6 +193,23 @@ mod tests {
     #[test]
     fn bad_lines_are_rejected() {
         assert!(parse_list("heifer").is_err());
+    }
+
+    #[test]
+    fn heif_entries_in_a_zip_are_found_by_name_and_by_content() {
+        let heic = b"\0\0\0\x18ftypheic\0\0\0\0mif1heic".as_slice();
+        let found = heif_entries([
+            ("leoht-trial/samples/a.jpg", [0xFF, 0xD8].as_slice()),
+            ("leoht-trial/samples/IMG_1.HEIC", b"x".as_slice()),
+            ("leoht-trial/samples/disguised.jpg", heic),
+        ]);
+        assert_eq!(
+            found,
+            [
+                "leoht-trial/samples/IMG_1.HEIC",
+                "leoht-trial/samples/disguised.jpg"
+            ]
+        );
     }
 
     #[test]

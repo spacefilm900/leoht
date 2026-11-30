@@ -136,7 +136,7 @@ Suggested dry run: at the Phase 1 exit, a CLI-only **Gt-LIB** trial (one command
 packaging and feedback pipeline before the first graphical trial depends on it.
 
 Constraints: a trial binary that decodes HEIC would need the G-legal review (ADR-0004), so the first trials
-ship JPEG and PNG samples with HEIC decoding compiled out (SQ-1, decided by Keith 2026-11-27, to be revisited after G-legal); the sample photos come from Keith, who will supply them, and the slot stays open until he does (SQ-6);
+ship JPEG and PNG samples with HEIC decoding compiled out (SQ-1, decided by Keith 2026-11-27, to be revisited after G-legal); the sample photos come from Keith, who will supply them, and he did on 2026-11-30 (SQ-6: 39 cleaned, downscaled photos in `tests/fixtures/real-photos/`);
 an unsigned build needs the one-line Gatekeeper step in the checklist (T4).
 
 ### Trial sequence and the focused core
@@ -190,7 +190,7 @@ Core Principle 6 sets the order: Gt-BRW, Gt-CRP (engine, crop and geometry; FR-E
 | SQ-2 | Performance targets in FR-FND-07 are **accepted as starting points** (still framed as proposed targets) and are calibrated against reality: baselines from Phase 1, recalibration proposed at every phase exit. | FR-FND-07, FR-FND-13 |
 | SQ-4 | Rating model: 0 to 5 stars plus a reject flag. | FR-RAT-01, FR-RAT-02 |
 | SQ-5 | Minimum macOS 15 (Sequoia), Apple Silicon only. This matches CI (`macos-15`). | FR-FND-11 |
-| SQ-6 | Keith will supply the sample photos himself. They will be published under the repository licence (MIT), and GPS and personal metadata must be stripped before commit. The slot stays open until he provides them. | FR-FND-14 |
+| SQ-6 | Keith will supply the sample photos himself. They will be published under the repository licence (MIT), and GPS and personal metadata must be stripped before commit. **Provided 2026-11-30** (39 photos, cleaned and downscaled, `tests/fixtures/real-photos/`). | FR-FND-14 |
 
 ### Open: default applied, may revisit
 
