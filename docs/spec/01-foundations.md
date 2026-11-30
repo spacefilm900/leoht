@@ -133,9 +133,10 @@ with a proposed recalibration of those budgets from the measured baselines, gold
 Keith supplies the bundled sample photos himself. They are published in the public repository under the repository licence
 (MIT), so before any sample photo is committed its GPS and other personal metadata are stripped, and its source and licence are
 recorded in `tests/fixtures/PROVENANCE.md`. Metadata that is kept is limited to what the trials need (capture date and time,
-camera make and model, exposure settings, orientation, colour profile). **This slot is open until Keith provides the photos**;
-until then trials and tests use synthetic images (`cargo xtask gen-library`) and no personal photo is committed.
-- **Auto** (`integration`): a CI check over the sample folder fails if any file carries GPS tags, owner or serial-number fields,
+camera make and model, exposure settings, orientation, colour profile). **Filled 2026-11-30:** Keith supplied 40 photos; 39
+are committed, downscaled and stripped, in `tests/fixtures/real-photos/` (one was left out: a house with a parked car and exact
+GPS). Trials still ship only generated images (`cargo xtask gen-library`, `leoht_testkit::trial`); the real photos are test material.
+- **Auto** (`integration`, implemented as `cargo xtask check-privacy`, a required CI job): a CI check over the sample folder fails if any file carries GPS tags, owner or serial-number fields,
   free-text comment or maker-note fields, or an embedded preview that carries metadata, or if a sample has no provenance entry.
 - **Judge** (before the first commit of Keith's photos): Keith confirms he has the right to publish each photo and that no
   identifiable person who has not agreed appears in it (recommended; the repository is public and MIT-licensed).

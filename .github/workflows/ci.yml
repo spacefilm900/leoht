@@ -82,6 +82,16 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # Volume tests are #[ignore]d here; volume.yml runs them.
       - run: cargo test --workspace --all-features --no-fail-fast
+      # The visible check of all eight EXIF orientations (tests/gap_corpus.rs): row 1 the
+      # pixels as stored, rows 2 and 3 the JPEG and PNG thumbnails, row 4 the upright
+      # picture every thumbnail must equal. For a human to look at; the test itself asserts.
+      - uses: actions/upload-artifact@v7
+        if: always() && runner.os == 'Linux'
+        with:
+          name: orientation-check
+          path: target/tmp/orientation-check.png
+          if-no-files-found: ignore
+          retention-days: 14
 
   # Same tests on Windows, but a failure does not block merging (see header).
   test-windows:
@@ -108,6 +118,18 @@ jobs:
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: cargo xtask check-trial
+
+  # FR-FND-14 / SQ-6: committed photos carry no GPS, serial numbers, owner names, Apple
+  # identifiers, maker notes, XMP or IPTC. An allow-list of EXIF tags (xtask/src/privacy.rs).
+  privacy:
+    name: committed photos carry no personal metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo xtask check-privacy
 
   deny:
     name: cargo-deny
@@ -136,7 +158,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [fmt, clippy, file-size, test, trial-check, deny, docs]
+    needs: [fmt, clippy, file-size, test, trial-check, privacy, deny, docs]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job did not succeed

@@ -39,10 +39,11 @@ pub fn full_exif() -> ExifSpec {
         color_space: Some(1),
         pixel_size: Some((48, 32)),
         thumbnail_jpeg: None,
+        extra: Vec::new(),
     }
 }
 
-fn write(root: &Utf8Path, rel: &str, bytes: &[u8]) -> Result<(), TestkitError> {
+pub(crate) fn write(root: &Utf8Path, rel: &str, bytes: &[u8]) -> Result<(), TestkitError> {
     let path = root.join(rel);
     let io = |source| TestkitError::Io {
         path: path.clone(),

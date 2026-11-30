@@ -5,6 +5,7 @@
 //! * `bless`        – regenerate golden-image references after an intended change.
 //! * `check-size`   – enforce the source-file size limits from ADR-0003.
 //! * `check-trial` – fail if the trial build could decode HEIC or ships HEIC samples (FR-LIB-04).
+//! * `check-privacy` – fail if a committed photo carries GPS, serial numbers or other personal metadata (FR-FND-14).
 //! * `package-trial` – build the Gt-LIB trial zip from a built `leoht` binary.
 //! * `ci`           – run the same required checks as CI, locally (needs `cargo-deny`).
 //!
@@ -14,6 +15,7 @@
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 mod package;
+mod privacy;
 mod size;
 mod trial;
 mod zipfile;
@@ -53,6 +55,10 @@ enum Task {
         /// (640x480 JPEGs with EXIF and embedded previews).
         #[arg(long)]
         tiny: bool,
+        /// Full-size camera files instead: 24-megapixel noisy JPEGs with EXIF, about 8 MB
+        /// each (keep `--count` to tens). For full-size performance checks.
+        #[arg(long, conflicts_with = "tiny")]
+        camera: bool,
     },
     /// Re-record golden-image references (review the diff before committing!).
     Bless,
@@ -70,6 +76,13 @@ enum Task {
         #[arg(long = "samples", default_value = "trial/samples")]
         samples: Vec<String>,
     },
+    /// Fail if any committed photo carries GPS, serial numbers, owner names, Apple
+    /// identifiers, maker notes, XMP or IPTC (FR-FND-14, SQ-6).
+    CheckPrivacy {
+        /// Folder to search (default: the whole repository).
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
     /// Build the Gt-LIB trial zip (binary, try.sh, README, sample photos) from a built binary.
     PackageTrial {
         /// The `leoht` binary built with `--features trial` (default: `target/release/leoht`
@@ -80,7 +93,7 @@ enum Task {
         #[arg(long)]
         out: Option<PathBuf>,
     },
-    /// fmt, clippy, tests, docs, cargo-deny, size and trial checks: the required CI checks.
+    /// fmt, clippy, tests, docs, cargo-deny, size, privacy and trial checks: the required CI checks.
     Ci,
 }
 
@@ -101,7 +114,8 @@ fn main() -> Result<()> {
             seed,
             per_folder,
             tiny,
-        } => gen_library(count, &out, seed, per_folder, tiny),
+            camera,
+        } => gen_library(count, &out, seed, per_folder, tiny, camera),
         Task::Bless => run(
             "cargo",
             &["test", "-p", "leoht-it", "--test", "golden"],
@@ -113,6 +127,7 @@ fn main() -> Result<()> {
             features,
             samples,
         } => trial::check(&workspace_root(), &package, &features, &samples),
+        Task::CheckPrivacy { root } => privacy::check(&root.unwrap_or_else(workspace_root)),
         Task::PackageTrial { binary, out } => {
             let root = workspace_root();
             let absolute = |p: PathBuf| {
@@ -165,6 +180,7 @@ fn main() -> Result<()> {
             }
             run("cargo", &["deny", "--all-features", "check"], &[])?;
             size::check(&workspace_root())?;
+            privacy::check(&workspace_root())?;
             trial::check(
                 &workspace_root(),
                 "leoht-cli",
@@ -182,9 +198,12 @@ fn gen_library(
     seed: u64,
     per_folder: usize,
     tiny: bool,
+    camera: bool,
 ) -> Result<()> {
     let base = if tiny {
         LibrarySpec::default()
+    } else if camera {
+        LibrarySpec::camera(count)
     } else {
         LibrarySpec::volume(count)
     };

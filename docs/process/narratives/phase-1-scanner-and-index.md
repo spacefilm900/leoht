@@ -119,6 +119,27 @@ scriptable CLI, and 1k/10k volume baselines (`docs/spec/01-foundations.md`, `doc
   Finder's `.DS_Store` inside the trial folder; the check was wrong (what matters is what remains after deleting the folder),
   so it now reports such files instead of failing.
 
+### PR: real sample photos, privacy check and gap-filler corpus
+* Keith sent 40 photos (33 JPEG, 7 HEIC, 251 MB: Canon EOS 5D Mark IV, Sony RX100 V, iPhone 12 and 16 Pro Max; Svalbard,
+  Italy, the Caribbean, Croatia, a mixed HEIC folder). Before anything was committed they were inspected with exiftool and by eye.
+  Findings: 7 files with exact GPS (6 in Istria, 1 in Colorado), serial numbers (body, lens, internal) in all 21 Canon
+  files, Apple identifiers in the iPhone files, Sony face-detection maker notes (0 faces), one XMP packet. One photo
+  (a house, a street and a parked car, with exact GPS) was left out entirely.
+* The other 39 were downscaled to a 2048 px long edge (18 MB in the repo; the originals stay outside it) by
+  `tests/fixtures/real-photos/prepare.py`, with an allow-list of EXIF tags kept. Pixels are scaled in their stored (sideways)
+  orientation and the Orientation tag is kept, so the files still test rotation; the HEIC copies keep their `irot` box.
+* `cargo xtask check-privacy` (a required CI job) is the independent guard: an allow-list of EXIF tags, plus XMP, IPTC, the Apple maker-note
+  header, PNG text chunks and a provenance-row check. FR-FND-14 had asked for such a check, but none existed until now. It was run
+  against the original files as the negative case: every one fails. `cargo xtask package-trial` now also refuses HEIC in the zip.
+* The generated gap-filler library (`leoht_testkit::gaps`) covers what the real photos lack: all eight orientations as JPEG and PNG
+  (including the mirrored 2, 4, 5, 7), PNG with alpha, a RAW preview, zero-byte files, nested, non-ASCII and hidden paths, and
+  date edge cases. The orientation test builds each stored picture from an independent definition of the EXIF rules and requires
+  every thumbnail to equal the upright picture; it also writes a contact sheet (`orientation-check`, a CI artifact) to look at.
+* New advisory `Full-size` workflow: 24-megapixel generated files (`xtask gen-library --camera`) on CI, since the real originals
+  cannot be committed.
+* Found along the way: a **JPEG cut off inside its picture data is not detected as damaged** (the decoder fills the rest with grey), see
+  "Surprises".
+
 ## Prompts and agent patterns
 The executor brief asked for the Phase 1 requirements from the spec, strict adherence to ADR-0003 and the clean-room
 rules, PRs of a reviewable size, no merging, and honest performance numbers ("report actual numbers rather than tuning to
@@ -137,6 +158,11 @@ fake a pass").
 ## Surprises
 * The `image` crate's JPEG decoder reads the whole file even to report dimensions, which would make a cold scan read
   every byte of every photo. A small marker walker reads only the header segments instead.
+* Real photos found what synthetic ones could not: truncated JPEGs of any length (5% to 90% of the file) pass the scan, get a
+  thumbnail with a grey lower part and are never marked damaged. The "cut-off" trial sample is only caught because it is
+  cut at 300 bytes, before any picture data. `thumbs` on full-size photos peaks near 1 GB (about 100 MB per worker). EXIF orientation of an iPhone HEIC
+  lives in two places (`irot` box and the EXIF tag); the decoding library silently rewrites one of them, which nearly lost the sideways
+  HEIC cases when downscaling.
 * The scaffold's synthetic HEIC and RAW placeholders were pure noise; once the scanner checks signatures they would all
   have been "damaged", so the generator now writes a valid signature before the noise.
 
@@ -230,6 +256,13 @@ faster than the cold scan; FR-FND-02's "rebuild within 1.2× cold scan" holds tr
 run per platform on shared runners. Before the Phase 1 exit the run should be repeated on a real photo folder (Keith's
 samples) and on a slow external disk, and the baselines re-recorded from several runs. Open: why `thumbs` peaks at
 248 MB on macOS against 28 MB on Ubuntu, and whether `list --json` should stream rather than hold 10k rows (105–116 MB).
+
+**Full-size photos** (Keith's 40 originals, 251 MB, on an 8-core Linux box with a warm page cache; 5 runs, 3 for the 400-file
+variant; GNU time). Scan is 10 ms or less for 40 files and 10 ms for 400 (60–80 ms with the files evicted from the cache); rescan, verify and
+`list --json` are about 0; `verify --hashes` 70 ms and 0.8 s. **Thumbnails: 1.3 s for 33 JPEGs (39 ms each, 8 cores), 11.8 s for 330 (36 ms each),
+peak memory 836 and 955 MB.** Single-core cost is about 220 ms of CPU per 24-megapixel JPEG. Extrapolated to 10k real photos: about 6 minutes on 8 cores,
+about 15 minutes on a 3-core runner (informational budget 600 s; not measured at that size). What this does not cover: a slow
+external disk, macOS, RAW, and anything beyond 400 files; the 400-file library repeats the same photos with unique trailing bytes.
 
 ## Lessons for the next phase
 _To be written at the Phase 1 exit._

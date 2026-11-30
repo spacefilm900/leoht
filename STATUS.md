@@ -37,7 +37,7 @@ G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes
 | SQ-2: performance targets (FR-FND-07) | **Accepted as starting points 2026-11-27**; calibrated from Phase 1 baselines and recalibrated at each phase exit |
 | SQ-4: rating model | **Decided 2026-11-27:** 0 to 5 stars plus a reject flag |
 | SQ-5: minimum macOS | **Decided 2026-11-27:** macOS 15 (Sequoia), Apple Silicon only |
-| SQ-6: sample photos | **Decided 2026-11-27:** Keith supplies them; published under the repo licence (MIT); GPS and personal metadata stripped before commit. **Slot open until he provides them** (FR-FND-14) |
+| SQ-6: sample photos | **Decided 2026-11-27:** Keith supplies them; published under the repo licence (MIT); GPS and personal metadata stripped before commit (FR-FND-14). **Filled 2026-11-30:** 39 of Keith's 40 photos are in `tests/fixtures/real-photos/` (downscaled to 2048 px, GPS, serials, Apple IDs and maker notes removed; MIT, (c) Keith Haviland; one photo of a house and car left out). `cargo xtask check-privacy` is a required CI check. Keith to confirm in the PR review that he has the right to publish them and that no one in them objects |
 | OQ-2 to OQ-6, SQ-3 (defaults in the spec) | **Default applied, may revisit** (Keith did not object 2026-11-27); G-import gate stands |
 | OQ-1: Picasa metadata import | **Decided by Keith 2026-11-27:** read-only importer, Phase 6 or later, gated on a legal review (gate G-import) |
 | Early feature trials (Gt): each feature group ships as a rough trial Keith tries on his Apple Silicon Mac before polish; every trial must be very easy to run (`docs/process/phase-gates.md`) | **Adopted 2026-11-27** at Keith's request. First trial, Gt-LIB (command-line library engine, `docs/process/trials/gt-lib.md`, ADR-0008 accepted 2026-11-29): **published 2026-11-30 as a GitHub pre-release for Keith only**. Unsigned, with the one-line `xattr` workaround, which Keith accepted for his own trial; **Apple Developer ID signing and notarisation are required before anyone else tries a trial**. Keith gives his feedback in the Leoht Master chat (T7 satisfied that way for this trial); Master logs it on the trial issue [#10](https://github.com/spacefilm900/leoht/issues/10). **Keith's verdict, 2026-11-30: PASS** (all checks passed on his Mac, macOS 26.5.2; logged on [#10](https://github.com/spacefilm900/leoht/issues/10#issuecomment-7293977923)). Small friction fixes (use `./try.sh`, drag a folder in, README wording) are in the text for the next trial build |
@@ -47,7 +47,8 @@ G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes
 | Legal review of HEVC patent exposure before distributing binaries that decode HEIC | Open (needed before any release, not before dev) |
 
 ## Open questions
-* HEIC metadata is tested only on a generated metadata-only HEIF; real iPhone HEIC files (Keith's samples) are needed to confirm. CR3 is detection-only in Phase 1.
+* HEIC metadata is now tested on real iPhone HEIC files (Keith's samples, downscaled; capture time, camera, size and the sideways flag are read correctly). CR3 is detection-only in Phase 1, and no real RAW file has been tested yet: ask Keith for two or three CR2/CR3 originals (the Canon 5D Mark IV shoots them).
+* **Known gap (FR-LIB-10):** a JPEG cut off inside its picture data is not reported as damaged: the decoder fills in the missing part and the thumbnail has a grey lower half. Pinned by an ignored test in `tests/gap_corpus.rs`; fix in Phase 1 follow-up.
 * HEIC decoder: `heifer` vs `heic-rs` (Phase 1 spike; ADR-0004).
 * RAW approach given LGPL-2.1 Rust RAW crates and LibRaw's LGPL-2.1-or-CDDL-1.0 licence (ADR-0004, ADR-0005).
 * Commercial HEIC path: Apple system frameworks behind a `heic-system` feature vs the pure-Rust decoder (ADR-0005; include in the Phase 1 spike).
@@ -75,5 +76,13 @@ these as a floor, not a forecast). Milliseconds, macos-15 / ubuntu; every FR-FND
 | Rebuild | 6 000 | 27 / 21 | 60 000 | 449 / 213 |
 | Thumbnails (informational) | 60 000 | 4 955 / 3 019 | 600 000 | 28 029 / 30 199 |
 
-Peak CLI memory on 10k: scan 8 MB; `list --json` 105 / 116 MB; `thumbs` 248 / 28 MB. Still to do: a real photo folder
-and a slow external disk. Details and caveats: the Phase 1 narrative, "Numbers".
+Peak CLI memory on 10k: scan 8 MB; `list --json` 105 / 116 MB; `thumbs` 248 / 28 MB. Real full-size photos are measured below; still to do: a slow external disk. Details and caveats: the Phase 1 narrative, "Numbers".
+
+**Real full-size photos (Keith's 40 originals, 251 MB, 6720×4480 Canon, 5472×3648 Sony, 4032×3024 and 5712×4284 iPhone;
+2026-11-30, 8-core Linux x86_64, warm page cache, 5 runs, GNU time).** Scan 10 ms or less (40 files; 60–80 ms for 400 files
+with the files evicted from the cache), rescan, verify and `list --json` about 0, `verify --hashes` 70 ms. **Thumbnails (256 px):
+1.3 s for 33 JPEGs, 39 ms per photo on 8 cores (about 220 ms of CPU each), peak memory 836 MB** (about 100 MB per worker). On 400
+files (the same photos with unique trailing bytes, 2.5 GB): thumbnails 11.8 s (36 ms per photo), peak 955 MB, `verify --hashes`
+0.8 s, scan 10 ms. The 10k extrapolation is about 6 minutes on this 8-core box, and roughly 15 minutes on a 3-core runner, against
+the informational 600 s: not yet measured, and the memory (about 1 GB while thumbnailing) deserves a worker cap or a
+downscaling decode before the Phase 2 grid. The `Full-size` workflow repeats this on CI with generated 24 MP files.

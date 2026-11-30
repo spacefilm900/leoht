@@ -45,6 +45,9 @@ pub struct ExifSpec {
     pub pixel_size: Option<(u32, u32)>,
     /// A JPEG thumbnail stored in IFD1 (the embedded preview).
     pub thumbnail_jpeg: Option<Vec<u8>>,
+    /// Any further fields, written as given (for example GPS or serial numbers, to
+    /// test that the privacy check refuses them).
+    pub extra: Vec<Field>,
 }
 
 fn ascii(tag: Tag, text: &str) -> Field {
@@ -119,6 +122,7 @@ impl ExifSpec {
             f.push(long(Tag::PixelXDimension, w));
             f.push(long(Tag::PixelYDimension, h));
         }
+        f.extend(self.extra.iter().cloned());
         f
     }
 }
