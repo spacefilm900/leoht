@@ -125,6 +125,8 @@ scriptable CLI, and 1k/10k volume baselines (`docs/spec/01-foundations.md`, `doc
   Findings: 7 files with exact GPS (6 in Istria, 1 in Colorado), serial numbers (body, lens, internal) in all 21 Canon
   files, Apple identifiers in the iPhone files, Sony face-detection maker notes (0 faces), one XMP packet. One photo
   (a house, a street and a parked car, with exact GPS) was left out entirely.
+* **Judge step done:** on 2026-11-30 Keith confirmed he has the right to publish the 39 photos under MIT and that nobody in
+  them would object (FR-FND-14); he then approved the merge.
 * The other 39 were downscaled to a 2048 px long edge (18 MB in the repo; the originals stay outside it) by
   `tests/fixtures/real-photos/prepare.py`, with an allow-list of EXIF tags kept. Pixels are scaled in their stored (sideways)
   orientation and the Orientation tag is kept, so the files still test rotation; the HEIC copies keep their `irot` box.

@@ -6,6 +6,9 @@ Keith Haviland's own travel photos, downscaled and cleaned, used as test materia
 **Licence:** MIT, like the rest of the repository. Copyright (c) 2026 Keith Haviland, who took
 the photographs and supplied them for publication under that licence (decision SQ-6, 2026-11-27).
 
+**Confirmation (FR-FND-14 judge step):** on 2026-11-30 Keith Haviland confirmed that he has the right
+to publish all 39 photographs under the MIT licence and that nobody in them would object.
+
 | Folder | Files | Camera | Why it is here |
 |---|---:|---|---|
 | `Caribbean - Canon` | 10 | Canon EOS 5D Mark IV | camera JPEGs, one stored sideways (orientation 6); folder name with spaces |
