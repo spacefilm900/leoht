@@ -17,7 +17,8 @@ use leoht_testkit::gaps::{
 
 struct Scanned {
     lib: TempLibrary,
-    cache: TempLibrary,
+    /// Kept so the cache folder lives as long as the library.
+    _cache: TempLibrary,
     written: Vec<String>,
     library: Library,
 }
@@ -30,7 +31,7 @@ fn scanned() -> Scanned {
     library.scan(|_| {}).unwrap();
     Scanned {
         lib,
-        cache,
+        _cache: cache,
         written,
         library,
     }
@@ -277,13 +278,13 @@ fn capture_date_edge_cases() {
 
 #[test]
 fn scanning_and_thumbnailing_the_gap_corpus_changes_nothing_on_disk() {
-    let s = scanned();
+    // One handle only: Windows will not open a second one on the same catalog.
+    let mut s = scanned();
     let before = tree_fingerprint(&s.lib.root);
-    let mut library = Library::open(&s.lib.root, Some(&s.cache.root)).unwrap();
-    library.scan(|_| {}).unwrap();
-    library
+    s.library.scan(|_| {}).unwrap();
+    s.library
         .make_thumbnails(ThumbOptions::default(), |_| {})
         .unwrap();
-    library.rebuild(|_| {}).unwrap();
+    s.library.rebuild(|_| {}).unwrap();
     assert_eq!(tree_fingerprint(&s.lib.root), before);
 }
