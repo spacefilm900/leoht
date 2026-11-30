@@ -103,6 +103,11 @@ scriptable CLI, and 1k/10k volume baselines (`docs/spec/01-foundations.md`, `doc
   only, and Developer ID signing plus notarisation are required before anyone else; his feedback comes through the Leoht Master
   chat rather than GitHub issues (so T7 is met by the chat for this trial, and no test feedback issue was filed); the trial is
   published as a GitHub pre-release built by the `Trial build` workflow from the merged `main`.
+* Published 2026-11-30: release `trial-gt-lib-1` (pre-release, zip built from merged `main` at `d8c1275`), trial issue #10. The
+  download URL was fetched back and matched the CI-built zip byte for byte. Follow-ups noted: re-record the macOS volume
+  baselines from several runs; the trial samples cover rotation-only EXIF orientations (1, 3, 6, 8), and the mirrored values
+  have no visible test in the thumbnail crate; the zip's README still says the first-launch line works "from wherever you
+  unzipped", which the `~/Downloads` caveat below it contradicts (fix at the next trial build).
 * Result: the scripted rehearsal passes T2 to T10 on the Linux box and on a macOS 15 arm64 runner, with T1 recorded as partial
   (no download link exists) and T4 limited to what a script can show (see the record). First macOS run failed T9 because of
   Finder's `.DS_Store` inside the trial folder; the check was wrong (what matters is what remains after deleting the folder),
