@@ -27,7 +27,8 @@ GUI, so the first trial is the command-line engine. The trial must also keep HEI
    ./try.sh`. `try.sh` repeats the `xattr` call itself, so the line is safe to run twice. Signing and notarisation need an Apple
    Developer account and are deferred to the G-commercial work.
 4. **Generated samples, JPEG and PNG only** (T3, SQ-1): `leoht_testkit::trial` draws 18 deterministic pictures (16 good, 2
-   deliberately damaged) with every EXIF orientation case the thumbnails must handle, plus a note and a hidden folder a scan
+   deliberately damaged) with the rotation cases of EXIF orientation (1, 3, 6 and 8; the mirrored values 2, 4, 5 and 7 are not in the
+   trial samples), plus a note and a hidden folder a scan
    must skip. Nothing to license; provenance is recorded in `tests/fixtures/PROVENANCE.md`.
 5. **`cargo xtask package-trial`** builds the zip from an already-built binary after running the HEIC check on the dependency
    tree *and on the binary itself* (`leoht info` must say HEIC is not decoded). It uses a small built-in zip writer (stored

@@ -36,14 +36,26 @@ say() { printf '\n== %s\n' "$*"; }
 run() { printf '$ leoht %s\n' "$*" | sed "s#$HERE/#./#g"; "$LEOHT" "$@"; }
 
 # A fingerprint of every file under a folder (names and contents), to prove nothing changed.
+# Prints nothing and fails if it cannot be computed (then no "unchanged" claim is made).
 fingerprint() {
-    if ! command -v shasum >/dev/null 2>&1; then
-        echo "(no shasum on this Mac; skipping the before/after check)"
-        return 0
+    command -v shasum >/dev/null 2>&1 || return 1
+    sum=$(cd "$1" && find . -type f -print | LC_ALL=C sort | while IFS= read -r f; do
+        shasum -a 256 "$f" || exit 1
+    done | shasum -a 256 | cut -d' ' -f1) || return 1
+    [ "${#sum}" = 64 ] || return 1
+    printf '%s\n' "$sum"
+}
+
+# Prints the verdict for a before/after pair; fails only if the files really differ.
+report_unchanged() {
+    if [ -z "$1" ] || [ -z "$2" ]; then
+        echo "Not checked: this Mac has no shasum, so Leoht could not prove the photos are unchanged."
+    elif [ "$1" = "$2" ]; then
+        echo "Unchanged. Leoht only read the photos."
+    else
+        echo "DIFFERENT: please report this at once (./try.sh feedback)." >&2
+        return 1
     fi
-    (cd "$1" && find . -type f -print | LC_ALL=C sort | while IFS= read -r f; do
-        shasum -a 256 "$f"
-    done | shasum -a 256 | cut -d' ' -f1)
 }
 
 thumbs_folder() {
@@ -52,9 +64,9 @@ thumbs_folder() {
 
 demo() {
     say "Leoht trial: your photos are never changed"
-    before=$(fingerprint "$SAMPLES")
+    before=$(fingerprint "$SAMPLES") || before=""
     echo "Sample photos: $SAMPLES"
-    echo "Fingerprint before: $before"
+    echo "Fingerprint before: ${before:-(not available)}"
 
     say "1. Scan: read the folder into a catalog (kept in ./cache, not in the photo folder)"
     run scan "$SAMPLES"
@@ -73,14 +85,9 @@ demo() {
     run verify "$SAMPLES"
 
     say "Check: were the sample photos modified?"
-    after=$(fingerprint "$SAMPLES")
-    echo "Fingerprint after:  $after"
-    if [ "$before" = "$after" ]; then
-        echo "Unchanged. Leoht only read the photos."
-    else
-        echo "DIFFERENT: please report this at once (./try.sh feedback)." >&2
-        exit 1
-    fi
+    after=$(fingerprint "$SAMPLES") || after=""
+    echo "Fingerprint after:  ${after:-(not available)}"
+    report_unchanged "$before" "$after" || exit 1
 
     say "Next"
     echo "  ./try.sh look          see the samples and thumbnails in Finder"
@@ -113,7 +120,7 @@ watch_demo() {
     fi
     mkdir "$work"
     cp -R "$SAMPLES/." "$work/"
-    before=$(fingerprint "$SAMPLES")
+    before=$(fingerprint "$SAMPLES") || before=""
     say "Watching a COPY of the samples: $work"
     echo "Leoht scans it, then reports every change it notices (about 15 seconds)."
     "$LEOHT" watch --for 15 "$work" &
@@ -127,14 +134,13 @@ watch_demo() {
     sleep 3
     say "You delete it"
     rm "$work/family/garden-renamed.jpg"
-    wait "$watcher" || true
-    say "Check: were the original sample photos modified?"
-    if [ "$before" = "$(fingerprint "$SAMPLES")" ]; then
-        echo "Unchanged."
-    else
-        echo "DIFFERENT: please report this at once (./try.sh feedback)." >&2
+    if ! wait "$watcher"; then
+        echo "The watcher stopped with an error (see above): please report this." >&2
         exit 1
     fi
+    say "Check: were the original sample photos modified?"
+    after=$(fingerprint "$SAMPLES") || after=""
+    report_unchanged "$before" "$after" || exit 1
     echo "(The copy in $work is only a scratch folder; deleting this whole folder removes it.)"
 }
 

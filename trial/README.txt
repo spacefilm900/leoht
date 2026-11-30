@@ -13,6 +13,7 @@ Start (copy this whole line into Terminal; it works from wherever you unzipped):
 
     cd ~/Downloads/leoht-trial && xattr -dr com.apple.quarantine . && ./try.sh
 
+If you unzipped somewhere other than your Downloads folder, change `~/Downloads` to that folder.
 The xattr part tells macOS you trust this folder (it is an unsigned early build, so
 macOS would otherwise block it). It only touches this folder.
 

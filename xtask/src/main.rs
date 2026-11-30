@@ -72,12 +72,13 @@ enum Task {
     },
     /// Build the Gt-LIB trial zip (binary, try.sh, README, sample photos) from a built binary.
     PackageTrial {
-        /// The `leoht` binary built with `--features trial`.
-        #[arg(long, default_value = "target/release/leoht")]
-        binary: PathBuf,
-        /// Where the staging folder and the zip are written.
-        #[arg(long, default_value = "target/trial")]
-        out: PathBuf,
+        /// The `leoht` binary built with `--features trial` (default: `target/release/leoht`
+        /// in the workspace; an explicit relative path is relative to where you run this).
+        #[arg(long)]
+        binary: Option<PathBuf>,
+        /// Where the staging folder and the zip are written (default: `target/trial` in the workspace).
+        #[arg(long)]
+        out: Option<PathBuf>,
     },
     /// fmt, clippy, tests, docs, cargo-deny, size and trial checks: the required CI checks.
     Ci,
@@ -121,7 +122,9 @@ fn main() -> Result<()> {
                     std::env::current_dir().map_or(p.clone(), |d| d.join(&p))
                 }
             };
-            package::run(&root, &absolute(binary), &absolute(out)).map(|_| ())
+            let binary = binary.map_or_else(|| root.join("target/release/leoht"), absolute);
+            let out = out.map_or_else(|| root.join("target/trial"), absolute);
+            package::run(&root, &binary, &out).map(|_| ())
         }
         Task::Ci => {
             run("cargo", &["fmt", "--all", "--check"], &[])?;

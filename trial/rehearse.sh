@@ -81,6 +81,7 @@ FOLDER="$DOWNLOADS/leoht-trial"
 [ -d "$FOLDER" ] || { echo "no leoht-trial folder in the zip" >&2; exit 1; }
 TOP=$(ls "$DOWNLOADS" | wc -l | tr -d ' ')
 SAMPLE_BEFORE=$(fingerprint "$FOLDER/samples")
+[ ${#SAMPLE_BEFORE} = 64 ] || { echo "could not fingerprint the samples" >&2; exit 1; }
 QUARANTINED=no
 if [ "$OS" = Darwin ]; then
     find "$FOLDER" -exec xattr -w com.apple.quarantine "0083;5f000000;Safari;" {} \; 2>/dev/null \
@@ -100,14 +101,16 @@ FIRST=$(user sh -c "$RUN_LINE" 2>&1)
 FIRST_CODE=$?
 FIRST_SECONDS=$(( $(date +%s) - START ))
 echo "$FIRST" >"$WORK/first.txt"
-if [ "$FIRST_CODE" = 0 ] && contains "$FIRST" "18 photos" && contains "$FIRST" "Unchanged. Leoht only read"; then
+if [ "$FIRST_CODE" = 0 ] && contains "$FIRST" "18 photos" && contains "$FIRST" "Unchanged. Leoht only read" && [ "$FIRST_SECONDS" -le 300 ]; then
     row T8 PASS "unzip to first complete result: ${FIRST_SECONDS} s (limit 300 s)"
 else
-    row T8 FAIL "first launch failed (exit $FIRST_CODE): $(printf '%s' "$FIRST" | tail -n 3 | tr '\n' ' ')"
+    row T8 FAIL "first launch failed or took too long (exit $FIRST_CODE, ${FIRST_SECONDS} s, limit 300 s): $(printf '%s' "$FIRST" | tail -n 3 | tr '\n' ' ')"
 fi
 if [ "$OS" = Darwin ]; then
     LEFT=$(xattr -lr "$FOLDER" 2>/dev/null | grep -c 'com.apple.quarantine')
-    if [ "$QUARANTINED" = yes ] && [ "$LEFT" = 0 ]; then
+    if [ "$(uname -m)" != arm64 ]; then
+        row T4 "NOT TESTED" "macOS on $(uname -m), not Apple silicon (arm64)"
+    elif [ "$QUARANTINED" = yes ] && [ "$LEFT" = 0 ]; then
         row T4 PASS "Apple silicon runner ($(uname -m)); quarantine mark set on every file, gone after the first-launch line. Real Gatekeeper UI not exercised"
     else
         row T4 FAIL "quarantine set: $QUARANTINED; marks left after the line: $LEFT"
@@ -129,11 +132,14 @@ fail_step() { STEPS_OK="no ($1)"; }
 step scan './try.sh scan samples' && contains "$OUT" "0 new, 0 changed, 0 removed, 18 unchanged" || fail_step rescan
 step damaged './try.sh list --damaged samples' && contains "$OUT" "to-check/empty.jpg" && contains "$OUT" "to-check/cut-off.jpg" || fail_step damaged
 step listing './try.sh list samples' && ! contains "$OUT" "not-listed" && ! contains "$OUT" "README-samples" || fail_step listing
-step watch './try.sh watch-demo' && contains "$OUT" "change: 1 new" && contains "$OUT" "Unchanged." || fail_step watch-demo
+step watch './try.sh watch-demo' && contains "$OUT" "Unchanged." \
+    && [ "$(printf '%s\n' "$OUT" | grep -c '^change: ')" -ge 3 ] \
+    && [ "$(printf '%s\n' "$OUT" | grep -c '^change: [1-9][0-9]* new')" -ge 1 ] \
+    && [ "$(printf '%s\n' "$OUT" | grep -c ', [1-9][0-9]* removed')" -ge 2 ] || fail_step watch-demo
 step verify './try.sh verify samples' && contains "$OUT" "in sync" || fail_step verify
 step rebuild './try.sh rebuild samples' && contains "$OUT" "18 new" || fail_step rebuild
 step info './try.sh info samples' && contains "$OUT" "photos: 18" || fail_step info
-step look './try.sh look' || true # opens Finder windows on a Mac; only needs to not crash
+step look './try.sh look' || fail_step look # opens Finder windows on a Mac
 
 # Own folder: a copy of three samples somewhere else, scanned, listed, thumbnailed, verified.
 MINE="$WORK/MyPictures"
@@ -160,7 +166,7 @@ esac
 
 # ---- T5: originals not modified -------------------------------------------------------
 SAMPLE_AFTER=$(fingerprint "$FOLDER/samples")
-if [ "$SAMPLE_BEFORE" = "$SAMPLE_AFTER" ] && [ "$STEPS_OK" = yes ]; then
+if [ "$SAMPLE_BEFORE" = "$SAMPLE_AFTER" ] && [ ${#SAMPLE_AFTER} = 64 ] && [ "$STEPS_OK" = yes ]; then
     row T5 PASS "hash of all sample files and names identical before and after every checklist step ($SAMPLE_AFTER); the copied own-folder test also unchanged"
 else
     row T5 FAIL "samples before $SAMPLE_BEFORE, after $SAMPLE_AFTER; steps: $STEPS_OK"

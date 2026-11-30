@@ -1,11 +1,11 @@
 # Trial Gt-LIB: command-line library engine
 
-Written from [the trial checklist template](../trial-checklist-template.md). Status: **built and rehearsed, not
-published**. Publishing needs Keith's sign-off after he has seen the PR (see
-[phase-gates.md](../phase-gates.md#early-feature-trials-gt)). Nothing here is a public issue yet; the text under
-"Trial issue (draft)" is what would go into it.
+Written from [the trial checklist template](../trial-checklist-template.md). Status: **published
+2026-11-30 as the GitHub pre-release `trial-gt-lib-1`, for Keith only** (Keith approved publishing on 2026-11-29/30; the
+build is unsigned, see "Before anyone else tries it"). The trial issue (label `trial`) carries this checklist; Keith's feedback
+arrives through the Leoht Master chat and Master logs it there.
 
-## Trial: library engine (scan, list, thumbnails, damaged files, watching)   Build: `phase-1/trial-gt-lib`
+## Trial: library engine (scan, list, thumbnails, damaged files, watching)   Build: the `Trial build` workflow on merged `main`
 
 **Get it (one step):** download [`leoht-trial-macos-arm64.zip`](https://github.com/spacefilm900/leoht/releases/download/trial-gt-lib-1/leoht-trial-macos-arm64.zip) (GitHub pre-release
 [`trial-gt-lib-1`](https://github.com/spacefilm900/leoht/releases/tag/trial-gt-lib-1)) and double-click it in your Downloads folder (it unpacks to one folder, `leoht-trial`, next to the zip).
@@ -64,8 +64,10 @@ nothing in them).
 
 ## Master's readiness record (filled in before hand-off)
 
-See [the rehearsal record](#rehearsal-record) below. T1 is **partial by design** until Keith approves publishing: there
-is no download link yet.
+See [the rehearsal record](#rehearsal-record) below. The two records from the PR are historical: they ran before
+publication, so T1 shows "partial" there. The record of the published zip (download link checked, same checks run on the
+file Keith downloads) is the last one. T7 is satisfied for this trial by the Leoht Master chat (Keith, t43u); no test feedback
+issue was filed.
 
 ### Rehearsal record
 
@@ -128,9 +130,6 @@ mark is written with `xattr` rather than by a browser, so it shows that the one-
 Gatekeeper would otherwise have blocked it or will accept the result on Keith's Mac. Finder's `.DS_Store` appeared inside the
 folder after `look` (it goes with the folder). Still untested by anyone: a person reading the text for the first time.
 
-## Trial issue (draft, not created)
-
-Title: `Trial: Gt-LIB command-line library engine`. Labels: `trial`. Body: the template in
-`.github/ISSUE_TEMPLATE/trial.md` filled in with the sections above (Feature group, Get it, First launch, What to try),
-the verdict line left empty, and the rehearsal record pasted in. It must be created only after Keith approves
-publishing, because it carries the download link.
+## Trial issue
+Created 2026-11-30 from `.github/ISSUE_TEMPLATE/trial.md` with the label `trial`, with this checklist and the readiness record
+inside. Keith's verdict is recorded there by Master from his chat messages.
