@@ -7,8 +7,9 @@ published**. Publishing needs Keith's sign-off after he has seen the PR (see
 
 ## Trial: library engine (scan, list, thumbnails, damaged files, watching)   Build: `phase-1/trial-gt-lib`
 
-**Get it (one step):** download `leoht-trial-macos-arm64.zip` from `<download link: not published yet>` and double-click it
-(it unpacks to one folder, `leoht-trial`, next to the zip).
+**Get it (one step):** download [`leoht-trial-macos-arm64.zip`](https://github.com/spacefilm900/leoht/releases/download/trial-gt-lib-1/leoht-trial-macos-arm64.zip) (GitHub pre-release
+[`trial-gt-lib-1`](https://github.com/spacefilm900/leoht/releases/tag/trial-gt-lib-1)) and double-click it in your Downloads folder (it unpacks to one folder, `leoht-trial`, next to the zip).
+Safari unzips automatically; otherwise double-click the zip.
 
 **Needs:** a Mac with Apple silicon. No Rust, no Xcode, no building. A Terminal window.
 
@@ -46,8 +47,15 @@ by this trial: Leoht only reads them (the demo proves it with a fingerprint befo
 * Verdict: **accepted** / **changes requested** (then another trial)
 
 ## Give feedback (one step)
-Run `./try.sh feedback`. It prints the version and environment details and one link (and copies the link to your
-clipboard). Open the link: it is a new feedback issue with those details already filled in. Nothing is sent by Leoht.
+**For Keith's trial: tell the Leoht Master in the chat.** No GitHub issue to fill in (Keith, t43u). Run `./try.sh feedback`
+first if you want the version and environment details to paste into the chat; Master logs your notes and verdict on the trial
+issue. **For later testers (not yet allowed, see "Before anyone else tries it"):** the same command also prints one link that
+opens a new feedback issue with those details already filled in. Leoht itself sends nothing.
+
+## Before anyone else tries it
+This build is **unsigned**. That is acceptable for Keith's own trial, with the `xattr` line above. Apple Developer ID signing
+and notarisation are **required before any trial by people other than Keith** (decision of Keith, 2026-11-29; recorded in
+[phase-gates.md](../phase-gates.md) and ADR-0008). Until then the release stays a pre-release for Keith only.
 
 ## Remove it
 Drag the `leoht-trial` folder to the Bin. That is everything: the catalog and thumbnails Leoht made live in the `cache`

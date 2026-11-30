@@ -4,7 +4,7 @@
 #   ./try.sh               the guided demo on the bundled sample photos (about a minute)
 #   ./try.sh look          open the sample folder and the thumbnails in Finder
 #   ./try.sh watch-demo    watch a copy of the samples while a photo is added, renamed, deleted
-#   ./try.sh feedback      print environment details and the feedback link (and copy the link)
+#   ./try.sh feedback      print environment details (to paste into the chat) and the feedback link
 #   ./try.sh <anything>    passed to leoht, e.g. ./try.sh scan ~/Pictures/2024
 #   ./try.sh help          this text, plus the list of leoht commands
 #
@@ -86,7 +86,7 @@ demo() {
     echo "  ./try.sh look          see the samples and thumbnails in Finder"
     echo "  ./try.sh watch-demo    watch a folder while photos come and go"
     echo "  ./try.sh scan <a folder of your own photos>   (read-only, safe)"
-    echo "  ./try.sh feedback      tell us what you think (one link)"
+    echo "  ./try.sh feedback      your version details, to paste into the chat with your feedback"
 }
 
 look() {
@@ -141,6 +141,9 @@ watch_demo() {
 feedback() {
     text=$("$LEOHT" trial feedback)
     printf '%s\n' "$text"
+    echo
+    echo "Keith's trial: paste the environment details above into the Leoht Master chat with your feedback."
+    echo "(The link is for later testers who give feedback on GitHub.)"
     link=$(printf '%s\n' "$text" | grep '^https://' | head -n 1)
     if command -v pbcopy >/dev/null 2>&1 && [ -n "$link" ]; then
         printf '%s' "$link" | pbcopy

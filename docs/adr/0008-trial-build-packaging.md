@@ -1,6 +1,6 @@
 # ADR-0008: How early trials are built and packaged (Gt-LIB, Phase 1)
 
-* Status: Proposed (needs Keith's approval; the code is in PR "Gt-LIB command-line trial")
+* Status: Accepted (Keith, 2026-11-29)
 * Date: 2026-11-28
 * Deciders: Keith Haviland (owner), Leoht Master (coordinator)
 
@@ -44,3 +44,14 @@ GUI, so the first trial is the command-line engine. The trial must also keep HEI
   (8 MB instead of about 3.5 MB on Linux; acceptable for a trial); the rehearsal on a runner cannot show the real Gatekeeper dialog or a person's confusion.
 * A GUI trial (Phase 2 onwards) will need a different launch story (signed app or the same quarantine line for a `.app`);
   this ADR covers command-line trials only.
+
+## Notes added on acceptance (Keith, 2026-11-29)
+* **Signing before anyone else.** The unsigned build with the `xattr` line is accepted for **Keith's own trial only**. Apple
+  Developer ID signing **and** notarisation are required before any trial by people other than Keith. Until that is done the
+  release stays a GitHub pre-release meant for Keith. (Also recorded in `docs/process/phase-gates.md`.)
+* **Feedback channel.** Keith gives feedback for this trial in the Leoht Master chat, not on GitHub (his message t43u); Master
+  logs his notes and verdict on the trial issue. T7 is therefore satisfied by the chat for this trial. `leoht trial feedback`
+  and the pre-filled issue link stay for later testers. No test feedback issue is filed.
+* **Distribution.** The zip is attached to a GitHub pre-release (`trial-gt-lib-1`), built by the `Trial build` workflow from
+  the merged `main`; the checklist carries the direct download URL (T1).
+

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Cold-start rehearsal of the Gt-LIB trial zip (docs/process/phase-gates.md, T1 to T10).
 #
-#   trial/rehearse.sh <trial.zip> [--normal-binary PATH] [--report FILE]
+#   trial/rehearse.sh <trial.zip> [--normal-binary PATH] [--report FILE] [--check-url]
 #
 # Plays the first-time user as closely as a script can: a clean folder, an empty HOME, a
 # stripped PATH with no Rust toolchain, the quarantine mark macOS puts on downloads (on
@@ -17,10 +17,12 @@ ZIP=${1:?usage: rehearse.sh <trial.zip> [--normal-binary PATH] [--report FILE]}
 shift
 NORMAL=""
 REPORT=""
+CHECK_URL=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --normal-binary) NORMAL=$2; shift 2 ;;
         --report) REPORT=$2; shift 2 ;;
+        --check-url) CHECK_URL=1; shift ;;
         *) echo "unknown argument $1" >&2; exit 2 ;;
     esac
 done
@@ -149,7 +151,7 @@ TEMPLATE="$REPO/.github/ISSUE_TEMPLATE/trial.md"
 case "$LINK" in
     https://github.com/spacefilm900/leoht/issues/new\?template=trial.md\&labels=trial\&title=*\&body=*)
         if [ "$FB_CODE" = 0 ] && contains "$OUT" "leoht: " && contains "$OUT" "platform: " && [ -f "$TEMPLATE" ]; then
-            row T7 PASS "one link (${#LINK} characters) with the version and platform pre-filled; the trial.md issue template it names exists. Creating a real issue was not tried"
+            row T7 PASS "one link (${#LINK} characters) with the version and platform pre-filled; the trial.md issue template it names exists. Creating a real issue was not tried (Keith, t43u: for this trial Keith gives feedback in the Leoht Master chat, which satisfies T7 for him; the link serves later testers)"
         else
             row T7 FAIL "feedback output incomplete or template missing"
         fi ;;
@@ -212,10 +214,19 @@ else
     row T9 FAIL "items left in HOME: $((HOME_FILES - 1)); in Downloads: $REMAIN"
 fi
 [ "${TOOLCHAIN:-}" = ok ] && row T2 PASS "no cargo, rustc or rustup on the user PATH ($PATH_NOTE); the whole rehearsal ran there"
-if [ "$TOP" = 1 ]; then
-    row T1 "PARTIAL" "the zip unpacks to exactly one folder with one command to run. The download link does not exist yet: nothing is published"
-else
+DOWNLOAD_URL=$(grep -o 'https://github.com/[^)]*releases/download/[^)]*\.zip' "$CHECKLIST" | head -n 1)
+if [ "$TOP" != 1 ]; then
     row T1 FAIL "the zip unpacks to $TOP top-level items"
+elif [ -z "$DOWNLOAD_URL" ]; then
+    row T1 PARTIAL "the zip unpacks to exactly one folder with one command to run, but the checklist has no download link"
+elif [ -n "$CHECK_URL" ]; then
+    if curl -fsIL "$DOWNLOAD_URL" >/dev/null 2>&1; then
+        row T1 PASS "one download link in the checklist ($DOWNLOAD_URL) that resolves; the zip unpacks to exactly one folder with one command to run"
+    else
+        row T1 FAIL "the download link in the checklist does not resolve: $DOWNLOAD_URL"
+    fi
+else
+    row T1 PARTIAL "one download link is in the checklist ($DOWNLOAD_URL); not fetched in this run (pass --check-url once published)"
 fi
 
 # ---- The record -----------------------------------------------------------------------------

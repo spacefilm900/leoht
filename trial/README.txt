@@ -23,11 +23,14 @@ Then follow the checklist you were given (about 10 minutes). Handy commands:
     ./try.sh watch-demo    watch a folder while a photo is added, renamed, deleted
     ./try.sh scan ~/Pictures/SomeFolder      try it on your own photos (read-only)
     ./try.sh help          everything else
-    ./try.sh feedback      tell us what you think: prints one link, and copies it
+    ./try.sh feedback      print your version and environment details (and a feedback link)
 
 Your photos are safe: Leoht only ever reads them. It never changes, moves or deletes a
 photo, and it never uses the network. Everything it writes (catalog, thumbnails) goes
 into the "cache" folder inside this folder.
+
+Feedback: for this trial, tell the Leoht Master in the chat (paste the details from
+./try.sh feedback if useful).
 
 Remove it completely: delete this folder (drag "leoht-trial" to the Bin).
 
