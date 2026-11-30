@@ -75,7 +75,12 @@ scriptable CLI, and 1k/10k volume baselines (`docs/spec/01-foundations.md`, `doc
   itself hid the new files inside it in the same batch; a folder that vanished during a re-walk would have stopped the
   watch (no test: it is a race); paths below a symlinked folder were indexed (the walk would not); and five test weaknesses
   (an early reconcile fooling the polling test, a late success accepted, a leaked watcher thread and temp folders, two edits
-  assumed to land in one reconcile). Windows (non-blocking) also failed one new test because of `\\` against `/` in the
+  assumed to land in one reconcile).
+  The `Volume` run on this PR failed once on macOS: 1k cold scan 547 ms against the 413 ms baseline (+32%, 134 ms over the
+  100 ms noise floor). Re-running the same commit passed (146 ms), and the trial PR, which carries the same code, measured
+  211 ms, so Keith and I treated it as shared-runner noise and went ahead (2026-11-30). **Follow-up:** the macOS baselines come
+  from a single run, so re-record them from several runs; until then a lone cold-scan failure should be re-run before it is
+  believed. Windows (non-blocking) also failed one new test because of `\\` against `/` in the
   test's own expected list: a test bug.
 
 ## Prompts and agent patterns
