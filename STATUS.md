@@ -9,7 +9,7 @@ _Last updated: 2026-11-28 by Leoht Master. Update this file in every PR that mov
 **Phase 1 — scanner and index: in progress** (started 2026-11-28 at Keith's instruction, "Do start"). Part one has
 merged to `main` (2026-11-28, Keith's "do merge"): PR #4 scanner, metadata and catalog index (ADR-0006 accepted);
 PR #5 thumbnails, the CLI (`docs/cli.md`), the no-network test and the HEIC trial check; PR #6 volume tests and first
-FR-FND-07 baselines. File watching (FR-LIB-02) is in review (PR "Folder watching", ADR-0007 proposed); the Gt-LIB trial is in review as a separate PR and is not published.
+FR-FND-07 baselines. File watching (FR-LIB-02) is merged (PR #8, ADR-0007 accepted 2026-11-29); the Gt-LIB trial is in review as a separate PR (#9) and is not yet published.
 G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes: `docs/process/narratives/phase-1-scanner-and-index.md`.
 
 ## Phases

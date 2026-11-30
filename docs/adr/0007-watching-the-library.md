@@ -1,6 +1,6 @@
 # ADR-0007: Watching the library for changes (Phase 1)
 
-* Status: Proposed (needs Keith's approval; the code is in PR "Folder watching")
+* Status: Accepted (Keith, 2026-11-29)
 * Date: 2026-11-28
 * Deciders: Keith Haviland (owner), Leoht Master (coordinator)
 
