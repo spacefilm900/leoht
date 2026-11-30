@@ -2,7 +2,7 @@
 
 Written from [the trial checklist template](../trial-checklist-template.md). Status: **published
 2026-11-30 as the GitHub pre-release `trial-gt-lib-1`, for Keith only** (Keith approved publishing on 2026-11-29/30; the
-build is unsigned, see "Before anyone else tries it"). The trial issue (label `trial`) carries this checklist; Keith's feedback
+build is unsigned, see "Before anyone else tries it"). The trial issue ([#10](https://github.com/spacefilm900/leoht/issues/10), label `trial`) carries this checklist; Keith's feedback
 arrives through the Leoht Master chat and Master logs it there.
 
 ## Trial: library engine (scan, list, thumbnails, damaged files, watching)   Build: the `Trial build` workflow on merged `main`
@@ -133,3 +133,13 @@ folder after `look` (it goes with the folder). Still untested by anyone: a perso
 ## Trial issue
 Created 2026-11-30 from `.github/ISSUE_TEMPLATE/trial.md` with the label `trial`, with this checklist and the readiness record
 inside. Keith's verdict is recorded there by Master from his chat messages.
+
+#### Published zip (2026-11-30)
+Built by the `Trial build` workflow ([run 46508064214](https://github.com/spacefilm900/leoht/actions/runs/46508064214)) from merged
+`main` at `d8c1275` and attached to the GitHub pre-release
+[`trial-gt-lib-1`](https://github.com/spacefilm900/leoht/releases/tag/trial-gt-lib-1). The scripted rehearsal on a macOS 15 arm64
+runner passed T2 to T10 on this exact zip (sha256 `1905ff49...ed08`; its `rehearsal.md` is attached to the release). **T1:** the
+download URL in this checklist was fetched without logging in and returned the same bytes (HTTP 200, 6,732,384 bytes, same
+sha256, `unzip -t` clean), so T1 is complete: one link, one folder, one command. **T7:** satisfied by the Leoht Master chat for
+this trial. The trial issue is [#10](https://github.com/spacefilm900/leoht/issues/10).
+
