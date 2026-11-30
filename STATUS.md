@@ -1,6 +1,6 @@
 # Leoht status
 
-_Last updated: 2026-11-28 by Leoht Master. Update this file in every PR that moves a gate._
+_Last updated: 2026-11-30 by Leoht Master. Update this file in every PR that moves a gate._
 
 ## Now
 **Phase 0 — scaffold.** The public repo `spacefilm900/leoht` exists and the scaffold PR #1 is merged to `main` (2026-11-27). CI is green on macOS (`macos-15`, Apple Silicon), Linux and
@@ -16,7 +16,7 @@ G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes
 | Phase | Scope (from LEOHT_PLAN.md) | State |
 |-------|----------------------------|-------|
 | 0 | Repo structure, data model, ADRs, CI skeleton, test harness, quality standards | **Done** (PRs #1–#3 merged; G0a cleared 2026-11-28 as a working name) |
-| 1 | Scanner & index, JPEG/PNG/HEIC/RAW, EXIF, thumbnails, SQLite + watch, CLI demo, volume tests 1k–10k | **In progress** (part one merged: PRs #4–#6; folder watching and the Gt-LIB trial build are open PRs, nothing published) |
+| 1 | Scanner & index, JPEG/PNG/HEIC/RAW, EXIF, thumbnails, SQLite + watch, CLI demo, volume tests 1k–10k | **In progress** (part one merged: PRs #4–#6; folder watching #8 and the Gt-LIB trial build #9 merged; the trial is published for Keith only and passed) |
 | 2 | Viewer & grid UI (egui) | Not started |
 | 3 | Non-destructive edit engine | Not started |
 | 4 | Stars, captions, tags, albums, search | Not started |
@@ -40,7 +40,7 @@ G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes
 | SQ-6: sample photos | **Decided 2026-11-27:** Keith supplies them; published under the repo licence (MIT); GPS and personal metadata stripped before commit. **Slot open until he provides them** (FR-FND-14) |
 | OQ-2 to OQ-6, SQ-3 (defaults in the spec) | **Default applied, may revisit** (Keith did not object 2026-11-27); G-import gate stands |
 | OQ-1: Picasa metadata import | **Decided by Keith 2026-11-27:** read-only importer, Phase 6 or later, gated on a legal review (gate G-import) |
-| Early feature trials (Gt): each feature group ships as a rough trial Keith tries on his Apple Silicon Mac before polish; every trial must be very easy to run (`docs/process/phase-gates.md`) | **Adopted 2026-11-27** at Keith's request. First trial, Gt-LIB (command-line library engine, `docs/process/trials/gt-lib.md`, ADR-0008 accepted 2026-11-29): **published 2026-11-30 as a GitHub pre-release for Keith only**. Unsigned, with the one-line `xattr` workaround, which Keith accepted for his own trial; **Apple Developer ID signing and notarisation are required before anyone else tries a trial**. Keith gives his feedback in the Leoht Master chat (T7 satisfied that way for this trial); Master logs it on the trial issue [#10](https://github.com/spacefilm900/leoht/issues/10). Awaiting Keith's verdict |
+| Early feature trials (Gt): each feature group ships as a rough trial Keith tries on his Apple Silicon Mac before polish; every trial must be very easy to run (`docs/process/phase-gates.md`) | **Adopted 2026-11-27** at Keith's request. First trial, Gt-LIB (command-line library engine, `docs/process/trials/gt-lib.md`, ADR-0008 accepted 2026-11-29): **published 2026-11-30 as a GitHub pre-release for Keith only**. Unsigned, with the one-line `xattr` workaround, which Keith accepted for his own trial; **Apple Developer ID signing and notarisation are required before anyone else tries a trial**. Keith gives his feedback in the Leoht Master chat (T7 satisfied that way for this trial); Master logs it on the trial issue [#10](https://github.com/spacefilm900/leoht/issues/10). **Keith's verdict, 2026-11-30: PASS** (all checks passed on his Mac, macOS 26.5.2; logged on [#10](https://github.com/spacefilm900/leoht/issues/10#issuecomment-7293977923)). Small friction fixes (use `./try.sh`, drag a folder in, README wording) are in the text for the next trial build |
 | Focused-core quality bar (Core Principle 6): define measurable bars for organise, view, crop and adjust before widening scope | Open (define during Phase 1–3 planning) |
 | Choose and set up a CLA (and CLA bot); until then outside PRs are not merged (ADR-0005) | Open |
 | IP-lawyer review before any commercial release: HEVC patents, RAW licences, trademark, CLA wording, paid-edition structure (ADR-0005) | Open (not needed for development) |
