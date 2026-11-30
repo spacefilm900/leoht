@@ -100,6 +100,20 @@ enum Command {
         /// Optional library root: also show its cache folder and counts.
         root: Option<Utf8PathBuf>,
     },
+    /// Trial build only: feedback link and environment details.
+    #[cfg(feature = "trial")]
+    Trial {
+        #[command(subcommand)]
+        action: TrialAction,
+    },
+}
+
+#[cfg(feature = "trial")]
+#[derive(Subcommand)]
+enum TrialAction {
+    /// Print version and environment details, and one link that opens a pre-filled
+    /// feedback issue (nothing is sent: Leoht never uses the network).
+    Feedback,
 }
 
 fn main() -> ExitCode {
@@ -140,6 +154,10 @@ fn main() -> ExitCode {
         ),
         Command::Verify { root, hashes } => commands::verify::run(&out, root, cache, *hashes),
         Command::Info { root } => commands::info::run(&out, root.as_deref(), cache),
+        #[cfg(feature = "trial")]
+        Command::Trial {
+            action: TrialAction::Feedback,
+        } => Ok(commands::trial::feedback(&out, cache)),
     };
     match result {
         Ok(code) => code.into(),

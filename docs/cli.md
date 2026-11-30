@@ -20,6 +20,7 @@ nothing.
 | `leoht watch <ROOT> [--for SECS] [--poll] [--interval SECS]` | Scans, then keeps the catalog up to date as photos are added, changed, removed or renamed (FR-LIB-02, ADR-0007). Runs until Ctrl-C, or `--for` seconds. | catalog |
 | `leoht verify <ROOT> [--hashes]` | Compares the catalog with the disk; `--hashes` also re-reads every hashed photo. | nothing |
 | `leoht rebuild <ROOT>` | Deletes the catalog and scans from scratch (the normal recovery path). | catalog |
+| `leoht trial feedback` | **Trial build only** (`--features trial`; a usage error in normal builds). Prints version, build id, platform and cache folder, and one pre-filled "new issue" link. Sends nothing (ADR-0008). | nothing |
 | `leoht info [ROOT]` | Version, platform, cache location, format support; with a root, its cache folder and counts. | nothing (creates the cache folder if missing) |
 
 Global options, accepted anywhere on the line:

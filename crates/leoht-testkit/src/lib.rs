@@ -12,5 +12,6 @@ pub mod fixtures;
 mod generate;
 mod rng;
 mod synth;
+pub mod trial;
 
 pub use generate::{GeneratedLibrary, LibrarySpec, TestkitError, generate_library};

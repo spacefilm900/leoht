@@ -9,7 +9,7 @@ _Last updated: 2026-11-28 by Leoht Master. Update this file in every PR that mov
 **Phase 1 — scanner and index: in progress** (started 2026-11-28 at Keith's instruction, "Do start"). Part one has
 merged to `main` (2026-11-28, Keith's "do merge"): PR #4 scanner, metadata and catalog index (ADR-0006 accepted);
 PR #5 thumbnails, the CLI (`docs/cli.md`), the no-network test and the HEIC trial check; PR #6 volume tests and first
-FR-FND-07 baselines. File watching (FR-LIB-02) is merged (PR #8, ADR-0007 accepted 2026-11-29); the Gt-LIB trial is in review as a separate PR (#9) and is not yet published.
+FR-FND-07 baselines. File watching (FR-LIB-02) is merged (PR #8, ADR-0007 accepted 2026-11-29); the Gt-LIB trial (PR #9, ADR-0008 accepted 2026-11-29) is merged; its zip is published, for Keith only, as the GitHub pre-release `trial-gt-lib-1` (https://github.com/spacefilm900/leoht/releases/tag/trial-gt-lib-1) built from the merged `main`. Keith's feedback comes through the Leoht Master chat; signing and notarisation are required before anyone else tries it.
 G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes: `docs/process/narratives/phase-1-scanner-and-index.md`.
 
 ## Phases
@@ -40,7 +40,7 @@ G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes
 | SQ-6: sample photos | **Decided 2026-11-27:** Keith supplies them; published under the repo licence (MIT); GPS and personal metadata stripped before commit. **Slot open until he provides them** (FR-FND-14) |
 | OQ-2 to OQ-6, SQ-3 (defaults in the spec) | **Default applied, may revisit** (Keith did not object 2026-11-27); G-import gate stands |
 | OQ-1: Picasa metadata import | **Decided by Keith 2026-11-27:** read-only importer, Phase 6 or later, gated on a legal review (gate G-import) |
-| Early feature trials (Gt): each feature group ships as a rough trial Keith tries on his Apple Silicon Mac before polish; every trial must be very easy to run (`docs/process/phase-gates.md`) | **Adopted 2026-11-27** at Keith's request; first trial to be scheduled with the first feature group |
+| Early feature trials (Gt): each feature group ships as a rough trial Keith tries on his Apple Silicon Mac before polish; every trial must be very easy to run (`docs/process/phase-gates.md`) | **Adopted 2026-11-27** at Keith's request. First trial, Gt-LIB (command-line library engine, `docs/process/trials/gt-lib.md`, ADR-0008 accepted 2026-11-29): **published 2026-11-30 as a GitHub pre-release for Keith only**. Unsigned, with the one-line `xattr` workaround, which Keith accepted for his own trial; **Apple Developer ID signing and notarisation are required before anyone else tries a trial**. Keith gives his feedback in the Leoht Master chat (T7 satisfied that way for this trial); Master logs it on the trial issue. Awaiting Keith's verdict |
 | Focused-core quality bar (Core Principle 6): define measurable bars for organise, view, crop and adjust before widening scope | Open (define during Phase 1–3 planning) |
 | Choose and set up a CLA (and CLA bot); until then outside PRs are not merged (ADR-0005) | Open |
 | IP-lawyer review before any commercial release: HEVC patents, RAW licences, trademark, CLA wording, paid-edition structure (ADR-0005) | Open (not needed for development) |
