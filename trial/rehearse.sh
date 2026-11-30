@@ -141,6 +141,11 @@ step rebuild './try.sh rebuild samples' && contains "$OUT" "18 new" || fail_step
 step info './try.sh info samples' && contains "$OUT" "photos: 18" || fail_step info
 step look './try.sh look' || fail_step look # opens Finder windows on a Mac
 
+# Friction found by Keith's trial: a leading "leoht" is accepted, and a mistyped folder gets a tip.
+step leohtword './try.sh leoht scan samples' && contains "$OUT" "No need to type leoht" && contains "$OUT" "18 unchanged" || fail_step leoht-word
+step mistyped './try.sh scan no-such-folder'
+{ [ "$CODE" = 1 ] && contains "$OUT" "drag the folder"; } || fail_step mistyped-tip
+
 # Own folder: a copy of three samples somewhere else, scanned, listed, thumbnailed, verified.
 MINE="$WORK/MyPictures"
 mkdir -p "$MINE/trip"

@@ -5,7 +5,7 @@
   (see "What went wrong" for the clone collision)
 * PRs / issues: part one merged to `main` on 2026-11-28 (Keith's "do merge"): #4 scanner + index;
   #5 thumbnails, CLI, no-network and trial checks; #6 volume tests and performance baselines.
-  File watching (FR-LIB-02) and the Gt-LIB command-line trial are in open PRs (#8 and the trial PR), both awaiting Keith.
+  File watching (FR-LIB-02, #8) and the Gt-LIB command-line trial (#9) merged on 2026-11-29/30; the trial passed (2026-11-30).
 
 _Progress note, updated with each Phase 1 PR. It becomes the Phase 1 narrative at the phase exit (Gn)._
 
@@ -108,6 +108,12 @@ scriptable CLI, and 1k/10k volume baselines (`docs/spec/01-foundations.md`, `doc
   baselines from several runs; the trial samples cover rotation-only EXIF orientations (1, 3, 6, 8), and the mirrored values
   have no visible test in the thumbnail crate; the zip's README still says the first-launch line works "from wherever you
   unzipped", which the `~/Downloads` caveat below it contradicts (fix at the next trial build).
+* Keith's verdict, 2026-11-30: **PASS**, all checks passed on his own Mac (macOS 26.5.2), and it "seemed quite fast"
+  (subjective; no timings). Friction: he typed a bare `leoht scan ./samples` (not on the PATH) before `./try.sh scan samples`
+  worked, and was unsure whether to change the path in item 6. The README wording above was the third item. Fixed in the
+  text and `try.sh` (the checklist says to drag a folder into Terminal; a failed command prints a tip; `./try.sh leoht ...`
+  is accepted), shipping with the next trial build, not by re-publishing `trial-gt-lib-1`. Lesson: the first thing a new
+  user types is the program's name; a trial folder cannot put it on the PATH, so say so on the first screen.
 * Result: the scripted rehearsal passes T2 to T10 on the Linux box and on a macOS 15 arm64 runner, with T1 recorded as partial
   (no download link exists) and T4 limited to what a script can show (see the record). First macOS run failed T9 because of
   Finder's `.DS_Store` inside the trial folder; the check was wrong (what matters is what remains after deleting the folder),

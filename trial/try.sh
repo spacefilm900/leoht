@@ -6,6 +6,8 @@
 #   ./try.sh watch-demo    watch a copy of the samples while a photo is added, renamed, deleted
 #   ./try.sh feedback      print environment details (to paste into the chat) and the feedback link
 #   ./try.sh <anything>    passed to leoht, e.g. ./try.sh scan ~/Pictures/2024
+#                          (the program lives only in this folder: always start with ./try.sh,
+#                          never a bare "leoht"; to name a folder, drag it into Terminal)
 #   ./try.sh help          this text, plus the list of leoht commands
 #
 # Everything Leoht writes (its catalog and thumbnails) goes into the "cache" folder
@@ -93,6 +95,7 @@ demo() {
     echo "  ./try.sh look          see the samples and thumbnails in Finder"
     echo "  ./try.sh watch-demo    watch a folder while photos come and go"
     echo "  ./try.sh scan <a folder of your own photos>   (read-only, safe)"
+    echo "      tip: type ./try.sh scan, a space, then drag the folder from Finder into this window"
     echo "  ./try.sh feedback      your version details, to paste into the chat with your feedback"
 }
 
@@ -169,5 +172,23 @@ case "${1:-}" in
         sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'
         "$LEOHT" --help
         ;;
-    *) exec "$LEOHT" "$@" ;;
+    *)
+        # A bare "leoht" is not on your PATH (it lives only in this folder). Be kind to
+        # anyone who types "./try.sh leoht scan ..." by dropping the extra word.
+        case "$1" in leoht | ./leoht)
+            shift
+            [ "$#" -gt 0 ] || { "$LEOHT" --help; exit 0; }
+            echo "(No need to type leoht: ./try.sh already runs it.)"
+            ;;
+        esac
+        code=0
+        "$LEOHT" "$@" || code=$?
+        # 1 = error (often a mistyped folder), 2 = usage error; 3 (drift found) needs no tip.
+        if [ "$code" = 1 ] || [ "$code" = 2 ]; then
+            echo >&2
+            echo "Tip: type commands as ./try.sh <command> <folder>, from inside the leoht-trial folder." >&2
+            echo "To name a folder, type ./try.sh scan, a space, then drag the folder into this window." >&2
+        fi
+        exit "$code"
+        ;;
 esac

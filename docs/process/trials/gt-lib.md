@@ -20,6 +20,13 @@ Terminal (it also starts the guided demo):
 cd ~/Downloads/leoht-trial && xattr -dr com.apple.quarantine . && ./try.sh
 ```
 
+That line assumes the `leoht-trial` folder is in Downloads. If you moved it, type `cd ` (with a space after it), drag the
+`leoht-trial` folder from Finder into the Terminal window, press Return, then paste `xattr -dr com.apple.quarantine . && ./try.sh`.
+
+**Typing commands:** every command in this checklist starts with `./try.sh` and is typed inside the `leoht-trial` folder (the
+first-launch line leaves Terminal there). A bare `leoht scan ...` does not work: the program is not installed on your Mac, it
+only lives in that folder. (`./try.sh leoht scan ...` is also accepted.)
+
 **Photos:** the 18 bundled sample photos open automatically (generated pictures, JPEG and PNG, two of them damaged on
 purpose; no HEIC in this trial). To use your own, give the commands below a folder. Your original photos are not changed
 by this trial: Leoht only reads them (the demo proves it with a fingerprint before and after).
@@ -34,9 +41,10 @@ by this trial: Leoht only reads them (the demo proves it with a fingerprint befo
 4. Run `./try.sh scan samples` again and look for "0 new, 0 changed, 0 removed, 18 unchanged" (a second scan reads nothing).
 5. Run `./try.sh watch-demo` and look for three "change:" lines, one each as a photo is added, renamed and deleted (a rename
    shows as one new and one removed), and "Unchanged." for the originals at the end (about 15 seconds).
-6. Try your own photos: `./try.sh scan ~/Pictures` (or any folder with photos), then `./try.sh list ~/Pictures` and
-   `./try.sh thumbs ~/Pictures`. Look for your photos with their dates. iPhone HEIC photos are listed but get no thumbnail
-   in this trial.
+6. Try your own photos. Type `./try.sh scan ` (with a space after it), then **drag a folder of photos from Finder into the
+   Terminal window**: it types the path for you, spaces and all. Press Return. (`./try.sh scan ~/Pictures` also works exactly
+   as written, with no edit; it reads your whole Pictures folder.) Then do the same with `list` and `thumbs` in place of
+   `scan`. Look for your photos with their dates. iPhone HEIC photos are listed but get no thumbnail in this trial.
 7. Run `./try.sh verify samples` ("in sync"), then `./try.sh rebuild samples` (throws the catalog away and builds it again:
    still 18 photos).
 
@@ -129,6 +137,20 @@ How far this counts: a real Apple silicon Mac with a real macOS 15, but a headle
 mark is written with `xattr` rather than by a browser, so it shows that the one-line workaround clears the mark, **not** that
 Gatekeeper would otherwise have blocked it or will accept the result on Keith's Mac. Finder's `.DS_Store` appeared inside the
 folder after `look` (it goes with the folder). Still untested by anyone: a person reading the text for the first time.
+
+## Trial result
+
+**Keith's verdict (2026-11-30, via the Leoht Master chat): PASS, all checks passed**; logged on
+[issue #10](https://github.com/spacefilm900/leoht/issues/10#issuecomment-7293977923). His environment: leoht 0.0.0, build
+`d8c12752e80b64a762c5aa3c694ec64e038a5f9f`, macos-aarch64, macOS 26.5.2, no network. He said it "seemed quite fast".
+Friction he met, and what changed in the text and `try.sh` (these ship with the **next** trial build; the published
+`trial-gt-lib-1` zip is unchanged):
+
+| Friction | Change |
+|---|---|
+| He typed a bare `leoht scan ./samples`, which fails because `leoht` is not on the PATH; `./try.sh scan samples` worked | README and checklist say every command starts with `./try.sh`; `./try.sh leoht scan ...` is accepted; a failed command prints a one-line tip. (A wrapper named `leoht` is not possible: the program itself has that name in the folder.) |
+| Unsure whether to change the path in item 6 | Item 6 now says to drag the folder into Terminal, and that `~/Pictures` works as written |
+| README said the Start line works "from wherever you unzipped" but hard-codes `~/Downloads` | Reworded: the line assumes Downloads; otherwise `cd ` plus drag the folder in |
 
 ## Trial issue
 Created 2026-11-30 from `.github/ISSUE_TEMPLATE/trial.md` with the label `trial`, with this checklist and the readiness record

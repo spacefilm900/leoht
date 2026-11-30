@@ -9,22 +9,41 @@ up to date while the folder changes.
 
 Needs: a Mac with Apple silicon (M1 or newer). No Rust, no Xcode, no installing.
 
-Start (copy this whole line into Terminal; it works from wherever you unzipped):
+Start (copy this whole line into Terminal and press Return):
 
     cd ~/Downloads/leoht-trial && xattr -dr com.apple.quarantine . && ./try.sh
 
-If you unzipped somewhere other than your Downloads folder, change `~/Downloads` to that folder.
+That line assumes the leoht-trial folder is in your Downloads folder, where the download
+lands. If you moved it, or unzipped it somewhere else: type `cd ` (with a space after it),
+drag the leoht-trial folder from Finder into the Terminal window, press Return, then paste:
+
+    xattr -dr com.apple.quarantine . && ./try.sh
+
 The xattr part tells macOS you trust this folder (it is an unsigned early build, so
 macOS would otherwise block it). It only touches this folder.
 
-Then follow the checklist you were given (about 10 minutes). Handy commands:
+Then follow the checklist you were given (about 10 minutes).
+
+How to type commands: every command starts with `./try.sh` and is typed inside the
+leoht-trial folder (the Start line leaves Terminal there; in a new Terminal window, type
+`cd `, drag the leoht-trial folder in, and press Return). Typing a bare `leoht scan ...`
+does not work, because the program is not installed anywhere on your Mac: it only lives in
+this folder, and `./try.sh` is how you run it. (If you type `./try.sh leoht scan ...`,
+that works too.)
+
+Handy commands:
 
     ./try.sh               the guided demo on the bundled sample photos
     ./try.sh look          open the samples and their thumbnails in Finder
     ./try.sh watch-demo    watch a folder while a photo is added, renamed, deleted
-    ./try.sh scan ~/Pictures/SomeFolder      try it on your own photos (read-only)
+    ./try.sh scan samples  read the bundled samples again (a folder inside this folder)
+    ./try.sh scan ~/Pictures    try it on your own photos (read-only); no edit needed for Pictures
     ./try.sh help          everything else
     ./try.sh feedback      print your version and environment details (and a feedback link)
+
+To use any other photo folder: type `./try.sh scan ` (with a space after it), drag the
+folder from Finder into the Terminal window (it types the path for you, spaces and all),
+and press Return. Then do the same for `list` and `thumbs`.
 
 Your photos are safe: Leoht only ever reads them. It never changes, moves or deletes a
 photo, and it never uses the network. Everything it writes (catalog, thumbnails) goes
