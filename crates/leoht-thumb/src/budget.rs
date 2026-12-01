@@ -11,9 +11,10 @@
 use std::sync::{Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 
 /// How many bytes of decode working memory may be in flight at once, by default.
-/// About half of the 500 MB browsing budget: the rest is for the app itself, the
+/// Three quarters of the 500 MB browsing budget, counted in worst-case estimates (real use is
+/// lower: 4:2:0 progressive JPEGs measure about half of their estimate); the rest is for the app itself, the
 /// catalog and the threads' stacks.
-pub const DEFAULT_DECODE_BUDGET_BYTES: u64 = 256 * 1024 * 1024;
+pub const DEFAULT_DECODE_BUDGET_BYTES: u64 = 384 * 1024 * 1024;
 
 /// Hands out permits for decode memory. Cheap to share between threads.
 #[derive(Debug)]
