@@ -1,7 +1,10 @@
 //! Spike 2.0-2 (accessibility): what an assistive technology is told about a virtualised grid.
 //!
 //! No screen reader runs here. These tests read the AccessKit tree egui builds, which is what
-//! VoiceOver would be given, headlessly (no window, no graphics device).
+//! `VoiceOver` would be given, headlessly (no window, no graphics device).
+
+// Test code; the printed lines are the spike's evidence.
+#![allow(clippy::print_stdout)]
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};

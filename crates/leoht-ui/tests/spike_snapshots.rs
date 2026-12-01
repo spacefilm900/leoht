@@ -6,7 +6,7 @@
 //! jobs, reruns and operating systems. Pictures are also written to `target/spike-snapshots/`.
 
 // This file is test code and its output is the point.
-#![allow(clippy::print_stdout, clippy::unwrap_used)]
+#![allow(clippy::print_stdout, clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::PathBuf;
 
