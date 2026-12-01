@@ -197,6 +197,9 @@ fn fr_fnd_07_budgets_at_1k_and_10k() {
         let base = platform
             .as_deref()
             .and_then(|p| perf::baseline(&baselines, p, count));
+        let spread = platform
+            .as_deref()
+            .and_then(|p| perf::spread(&baselines, p, count));
         let title = format!(
             "{count} photos on {} (baseline: {})",
             platform.as_deref().unwrap_or("unknown platform"),
@@ -216,7 +219,7 @@ fn fr_fnd_07_budgets_at_1k_and_10k() {
             fs::write(format!("{dir}/volume-{count}.json"), format!("{doc:#}\n")).unwrap();
         }
         failures.extend(
-            perf::check(&metrics, base.as_ref())
+            perf::check(&metrics, base.as_ref(), spread.as_ref())
                 .into_iter()
                 .map(|f| format!("{count}: {f}")),
         );

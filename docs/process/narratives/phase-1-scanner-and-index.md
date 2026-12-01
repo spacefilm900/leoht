@@ -232,7 +232,7 @@ generating the 10k library and thumbnailing it for the memory measurement.
 **FR-FND-07 at 1k and 10k photos**, `Volume` run
 [46125712164](https://github.com/spacefilm900/leoht/actions/runs/46125712164) (2026-11-28, GitHub-hosted runners:
 macos-15 Apple Silicon with 3 CPUs, ubuntu x86_64 with 4 CPUs). Slowest of 5 runs for warm start and rescans;
-milliseconds; these are now the baselines in `perf/baselines.json`.
+milliseconds; these were the first baselines in `perf/baselines.json` (one run each; re-recorded on 2026-12-01 as medians of seven runs, see below).
 
 | Metric | Budget 1k | macOS 1k | Ubuntu 1k | Budget 10k | macOS 10k | Ubuntu 10k |
 |---|---:|---:|---:|---:|---:|---:|
@@ -265,6 +265,14 @@ variant; GNU time). Scan is 10 ms or less for 40 files and 10 ms for 400 (60–8
 peak memory 836 and 955 MB.** Single-core cost is about 220 ms of CPU per 24-megapixel JPEG. Extrapolated to 10k real photos: about 6 minutes on 8 cores,
 about 15 minutes on a 3-core runner (informational budget 600 s; not measured at that size). What this does not cover: a slow
 external disk, macOS, RAW, and anything beyond 400 files; the 400-file library repeats the same photos with unique trailing bytes.
+
+**Baselines re-recorded as medians (2026-12-01).** One run is one noisy sample: across seven `main` runs of unchanged code macos-15 cold scan
+at 1k took 262 to 1 001 ms (median 342) and at 10k 2 051 to 4 223 ms (median 2 767); first 500 visible at 1k 135 to 815 ms. The new baselines
+(`perf/baselines.json`) are the medians, with the raw runs in `perf/samples/` and `cargo xtask record-baselines` to derive them. **What this
+showed:** a median baseline with the old rule (fail at 25% and 100 ms slower) would have failed 4 of the 7 runs on macOS (8 of 70 checks; the old
+single-run baseline failed 1 run), so the rule now also requires the run to be slower than the slowest recorded one. Volume is still advisory.
+Still open: 7 runs are few for a 10k number that varies by a factor of two, the library is synthetic, and the thumbnails baseline will be
+re-recorded after the reduced JPEG decode merges.
 
 ## Lessons for the next phase
 _To be written at the Phase 1 exit._

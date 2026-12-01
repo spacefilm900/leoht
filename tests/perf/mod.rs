@@ -8,7 +8,8 @@ use serde_json::{Value, json};
 
 /// Regressions smaller than this many milliseconds are noise, whatever the ratio.
 pub const NOISE_FLOOR_MS: f64 = 100.0;
-/// A metric more than this fraction slower than its baseline fails (FR-FND-07).
+/// A metric more than this fraction slower than its baseline fails (FR-FND-07), unless it is
+/// no slower than the slowest of the runs the baseline was taken from (see [`check`]).
 pub const MAX_REGRESSION: f64 = 0.25;
 
 /// Repetitions for the quick measurements; the slowest is reported (a p95 stand-in).
@@ -123,7 +124,13 @@ pub fn budgets(count: usize) -> Option<[f64; 6]> {
 
 /// Compares `metrics` with the recorded baseline for `platform` and `count`.
 /// Returns the failures (budget or regression) as messages.
-pub fn check(metrics: &[Metric], baseline: Option<&Value>) -> Vec<String> {
+///
+/// A metric regresses when it is more than [`MAX_REGRESSION`] and more than
+/// [`NOISE_FLOOR_MS`] slower than the baseline (the median of several CI runs), **and** slower
+/// than the slowest of those runs (`spread`, from `perf/baselines.json`). The last condition
+/// exists because shared runners are noisy: the same code has taken 262 to 1 001 ms for a 1k
+/// cold scan on macOS, so a median alone fails about every second good run.
+pub fn check(metrics: &[Metric], baseline: Option<&Value>, spread: Option<&Value>) -> Vec<String> {
     let mut failures = Vec::new();
     for m in metrics {
         if let (true, Some(budget)) = (m.enforced, m.budget_ms)
@@ -137,9 +144,18 @@ pub fn check(metrics: &[Metric], baseline: Option<&Value>) -> Vec<String> {
         let Some(base) = baseline.and_then(|b| b.get(m.key)).and_then(Value::as_f64) else {
             continue;
         };
-        if m.ms > base * (1.0 + MAX_REGRESSION) && m.ms - base > NOISE_FLOOR_MS {
+        let slowest_seen = spread
+            .and_then(|s| s.get(m.key))
+            .and_then(|s| s.get("max"))
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0);
+        if m.ms > base * (1.0 + MAX_REGRESSION)
+            && m.ms - base > NOISE_FLOOR_MS
+            && m.ms > slowest_seen
+        {
             failures.push(format!(
-                "{}: {:.0} ms is more than {:.0}% slower than the baseline {:.0} ms",
+                "{}: {:.0} ms is more than {:.0}% slower than the baseline {:.0} ms \
+                 (and slower than the slowest recorded run, {slowest_seen:.0} ms)",
                 m.key,
                 m.ms,
                 MAX_REGRESSION * 100.0,
@@ -153,6 +169,14 @@ pub fn check(metrics: &[Metric], baseline: Option<&Value>) -> Vec<String> {
 /// The baseline for `platform` and `count` from `perf/baselines.json`, if any.
 pub fn baseline(file: &Value, platform: &str, count: usize) -> Option<Value> {
     file.get("platforms")?
+        .get(platform)?
+        .get(count.to_string())
+        .cloned()
+}
+
+/// The min/max of the runs behind the baseline for `platform` and `count`, if recorded.
+pub fn spread(file: &Value, platform: &str, count: usize) -> Option<Value> {
+    file.get("spread")?
         .get(platform)?
         .get(count.to_string())
         .cloned()
@@ -210,10 +234,68 @@ mod tests {
     fn regression_rule_has_a_noise_floor() {
         let base = json!({ "k": 100.0 });
         assert!(
-            check(&[metric(190.0)], Some(&base)).is_empty(),
+            check(&[metric(190.0)], Some(&base), None).is_empty(),
             "90% slower but only 90 ms"
         );
-        assert_eq!(check(&[metric(260.0)], Some(&base)).len(), 1);
-        assert_eq!(check(&[metric(1_500.0)], None).len(), 1, "over budget");
+        assert_eq!(check(&[metric(260.0)], Some(&base), None).len(), 1);
+        assert_eq!(
+            check(&[metric(1_500.0)], None, None).len(),
+            1,
+            "over budget"
+        );
+    }
+
+    /// A metric with no budget, so only the regression rule applies.
+    fn unbudgeted(ms: f64) -> Metric {
+        Metric {
+            budget_ms: None,
+            ..metric(ms)
+        }
+    }
+
+    /// The recorded baseline is 340 ms (median), the slowest run behind it 1 001 ms.
+    fn recorded() -> (Value, Value) {
+        (
+            json!({"k": 340.0}),
+            json!({"k": {"min": 155.0, "max": 1001.0, "samples": 7}}),
+        )
+    }
+
+    #[test]
+    fn a_run_inside_the_recorded_spread_is_not_a_regression() {
+        let (base, spread) = recorded();
+        // 2.8x the median and over both the 25% and the 100 ms limits, but no slower than a
+        // run the baseline was built from.
+        assert_eq!(
+            check(&[unbudgeted(950.0)], Some(&base), Some(&spread)),
+            Vec::<String>::new()
+        );
+        // Without the spread (an old-style baseline) the same run is flagged.
+        assert_eq!(check(&[unbudgeted(950.0)], Some(&base), None).len(), 1);
+    }
+
+    #[test]
+    fn a_run_slower_than_anything_recorded_is_a_regression() {
+        let (base, spread) = recorded();
+        let failures = check(&[unbudgeted(1_200.0)], Some(&base), Some(&spread));
+        assert_eq!(failures.len(), 1, "{failures:?}");
+        assert!(failures[0].contains("slowest recorded run"));
+    }
+
+    #[test]
+    fn small_differences_stay_noise_with_a_spread() {
+        let (base, spread) = recorded();
+        assert_eq!(
+            check(&[unbudgeted(430.0)], Some(&base), Some(&spread)),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn spread_is_looked_up_by_platform_and_size() {
+        let file = json!({"spread": {"macos-15": {"1000": {"k": {"max": 5.0}}}}});
+        assert!(spread(&file, "macos-15", 1000).is_some());
+        assert!(spread(&file, "macos-15", 10_000).is_none());
+        assert!(spread(&file, "ubuntu", 1000).is_none());
     }
 }

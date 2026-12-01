@@ -5,6 +5,7 @@
 //! * `bless`        – regenerate golden-image references after an intended change.
 //! * `check-size`   – enforce the source-file size limits from ADR-0003.
 //! * `check-trial` – fail if the trial build could decode HEIC or ships HEIC samples (FR-LIB-04).
+//! * `record-baselines` – rewrite `perf/baselines.json` as the median of the runs in `perf/samples/` (FR-FND-07).
 //! * `check-privacy` – fail if a committed photo carries GPS, serial numbers or other personal metadata (FR-FND-14).
 //! * `package-trial` – build the Gt-LIB trial zip from a built `leoht` binary.
 //! * `ci`           – run the same required checks as CI, locally (needs `cargo-deny`).
@@ -14,6 +15,7 @@
 // Automation prints progress; the workspace print lints target library crates.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
+mod baselines;
 mod package;
 mod privacy;
 mod size;
@@ -83,6 +85,9 @@ enum Task {
         #[arg(long)]
         root: Option<PathBuf>,
     },
+    /// Rewrite `perf/baselines.json` as the median of the CI runs in `perf/samples/` (at least five
+    /// per platform; see `perf/README.md`).
+    RecordBaselines,
     /// Build the Gt-LIB trial zip (binary, try.sh, README, sample photos) from a built binary.
     PackageTrial {
         /// The `leoht` binary built with `--features trial` (default: `target/release/leoht`
@@ -127,6 +132,7 @@ fn main() -> Result<()> {
             features,
             samples,
         } => trial::check(&workspace_root(), &package, &features, &samples),
+        Task::RecordBaselines => baselines::record(&workspace_root()),
         Task::CheckPrivacy { root } => privacy::check(&root.unwrap_or_else(workspace_root)),
         Task::PackageTrial { binary, out } => {
             let root = workspace_root();
