@@ -21,7 +21,8 @@ Preview, and whether the folders look like Finder.
 | 4. Snapshot (picture) tests | a few views at 1x and 2x, light and dark | `egui_kittest` with `wgpu` and `snapshot`, software rasteriser preferred | **macOS only** (authoritative) | **Yes, once the spike shows they are deterministic**; until then advisory |
 | 5. Work-count tests | cells drawn, thumbnails requested and textures held do not grow with the library size | counters in the model and the harness | both | **Yes** |
 | 6. Performance checks | frame preparation, jump, warm start, lightbox open, memory, at 1k, 10k, 100k | `criterion`, the harness, `Volume` workflow style | macOS (and Linux for memory) | **Advisory**, becoming required per row after five recorded runs (rule in `perf/README.md`) |
-| 7. Judge (Keith) | speed feel, colour vs Preview, Finder match, keyboard feel, VoiceOver | trial checklists | Keith's Mac | Gate Gt and Gx-ux |
+| 7. Judge (Keith) | speed feel, colour vs Preview, Finder match, keyboard feel, VoiceOver, "could you tell what to do?" | trial checklists | Keith's Mac | Gate Gt and Gx-ux |
+| 8. Usability review (AI) | task flows and heuristics on walkthrough screenshots (FR-FND-15) | [`usability-review.md`](usability-review.md), `--walkthrough` capture | Master or another AI agent | Before each trial hand-off and at phase exit; no open blocker or major |
 
 ## 1. Model tests (the bulk of UI logic)
 * **Layout:** for any width, tile size and count, columns are at least 1, rows times columns cover every item, the visible range is
@@ -36,6 +37,8 @@ Preview, and whether the folders look like Finder.
 * **Viewer state:** next and previous stop at the ends; the preload set is the two neighbours each way and never includes a photo outside the list; zoom fit and 100% round-trip.
 * **Preferences:** write then read gives the same state; a missing, empty or corrupted file gives defaults without panicking (FR-BRW-11).
 * **Strings:** a lint-style test fails on a user-visible literal outside the string table (FR-FND-12), as the spec requires.
+* **Easy to use (FR-FND-15):** the same lint rejects a listed internal term (catalog, hash, sidecar, cache, index) and a label over a stated length; every error kind in the **error table** has a title, a plain explanation and a next step; every entry in the **empty-state table** offers an action; every action has a visible route and is in the shortcut sheet; the default state has exactly one primary action; every screen state has a way back.
+* **Layering (ADR-0010, from Phase 2.1):** `cargo xtask check-ui-boundary` fails if `leoht-ui-model` or any engine crate has a GUI crate anywhere in its dependency closure, or depends on `leoht-ui`. Unit tests use fake `cargo metadata` graphs: clean passes; egui two levels down, as a dev dependency, or behind a feature fails and names the path; plus a run on the real workspace in CI. The forbidden list is the visible file `xtask/gui-crates.txt`.
 * **Fakes:** a `BrowseSource` fake with N synthetic photos (no files) drives everything above at 1k, 10k and 100k.
 
 ## 2. Backend integration tests
@@ -51,6 +54,9 @@ Preview, and whether the folders look like Finder.
 * **Accessibility tree:** every interactive control has a name and a role (FR-FND-06); egui_kittest 0.37 already fails a test when an input widget has no accessible name. The test also asserts that the focus owner is visible.
 * **Reduce motion:** with the system setting on, animations are off (FR-FND-06).
 * **Placeholders:** each failure kind draws its placeholder and text, never a blank tile (FR-BRW-10), including every damaged entry from the Phase 1 corpus.
+
+## 3b. Walkthrough capture (feeds the usability review)
+`leoht-ui --walkthrough <script>` plays a scripted task flow against the generated samples and writes numbered screenshots (1x and 2x, light and dark) and the event log, using the same headless renderer as the snapshot tests. It is a trial-build and test feature, off in normal builds. It is not a golden test: nothing compares the pictures; a person or an AI reviewer reads them (see [`usability-review.md`](usability-review.md)). Its output folder is a CI artifact, and a check ensures it contains no real photos.
 
 ## 4. Snapshot tests: few, small and honest
 * **What:** one tile in each state (loading, thumbnail, unsupported, damaged), the folder tree with expanded and collapsed nodes, the grid at three sizes, the lightbox chrome, the properties panel,
@@ -87,10 +93,13 @@ check fails only when it is more than 25% and 100 ms slower than the baseline **
 thumbnails reused through the hash), so the run takes seconds and needs no photo files. It runs in the `Volume` workflow (advisory, also on a weekly schedule) and the **work-count tests at 100k are required** in `CI OK`, because they are cheap. The
 full 100k column of FR-FND-07 with real files stays a Phase 6 suite (ADR-0003); Phase 2 reports the 100k grid numbers against the targets above.
 
+**Native-UI readiness (FR-MAC-09, Phase 5b):** a test lists the public items of `leoht-ui-model` and the backend commands and events and fails if one exposes a GUI type (cheap check on the `cargo doc` JSON or a compile-only test crate with no GUI dependency that uses every public item).
+
 ## 7. What we do **not** automate, and say so
 * Real GPU rendering fidelity, Retina appearance and colour on Keith's display: his trial, compared with Preview (FR-BRW-06).
 * VoiceOver reading order and wording: a walk-through by Keith in 2.0 (spike) and again at the exit (FR-FND-06).
 * "Does it feel fast?": answered fast, OK or slow on each trial (FR-FND-07).
+* Whether a screen makes sense to a newcomer: the AI usability review is a heuristic stand-in and Keith's "could you tell what to do?" answer is the evidence (FR-FND-15).
 * The real Gatekeeper dialog and a person following the README: the rehearsal records NOT TESTED or PARTIAL (ADR-0008); Keith's first launch is the evidence.
 
 ## Hostile and odd inputs (carry over from Phase 1)

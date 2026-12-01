@@ -19,10 +19,12 @@ when it is ready. Architecture: [ADR-0010](../../adr/0010-ui-architecture.md). R
 * **HEIC:** trial builds do not decode HEIC (SQ-1, ADR-0004, CI-enforced), so iPhone photos in his folder appear as a tile that says "not supported in this trial" with the format. That is a deliberate, visible limit, not a bug; see the open decision.
 * **Checklist size (T6):** at most 10 items, about 10 minutes, with a verdict at the end: **accepted** or **changes requested** (then another trial of that slice).
 * **Cold-start rehearsal (T1 to T10 evidence):** `trial/rehearse.sh` gains an app mode (ADR-0010 section 10). It cannot show the real window, Gatekeeper or a person, and says so in its record.
+* **Easy to understand and use (FR-FND-15):** before each trial is handed over, Master or another AI agent runs the **usability review** ([`usability-review.md`](../usability-review.md)) on that slice's task flows from a walkthrough capture, and the report is linked on the trial issue. **No open blocker or major finding unless Keith accepts it on the issue.** The review is a heuristic stand-in for first-time users; it does not replace his feedback, and no real first-time user will have tried the build before him (trials are for Keith only until signing). In the trial he is asked one extra question per task: **"could you tell what to do without help?"** (yes, mostly, no); "mostly" or "no" is logged as a finding with the step where he hesitated.
+* **Mac-native gaps are expected:** the egui UI will not look or behave like a Mac app (menus, window behaviour, controls). Keith's remarks of that kind are logged with the tag `mac-native` and become the checklist for the native Swift UI (FR-MAC-09, Phase 5b). They are not failures of these trials.
 * **Clean-room:** screens are designed from the requirement text only; no Picasa screenshots, icons or wording.
 
 ## Trial 1: Gt-BRW-1, folder tree and thumbnail grid on Keith's own photos
-**Built in sub-phase 2.2** (after spikes and the thin engine, about ten PRs from now). Requirements it exercises: FR-BRW-01, -02, -08, -10;
+**Built in sub-phase 2.2** (after spikes and the thin engine, about eleven PRs from now). Requirements it exercises: FR-BRW-01, -02, -08, -10;
 FR-FND-01, -07 (feel), -08, -12 checked.
 
 **What it is:** a window with the folder tree on the left (mirroring the folders on disk, empty ones hidden, sortable by name, date or size, expand and collapse with arrow keys) and a
@@ -43,7 +45,7 @@ and the welcome text says so), no selection beyond a highlighted tile, no editin
 9. Right-click a photo and choose **Reveal in Finder**. Does the right Finder window open?
 10. Quit; reopen; **Help > Copy trial details** and read the line that says your original files are unchanged.
 
-**Pass rule:** the Judge answers of FR-BRW-01 and -02 are at least "OK" (grid speed: fast or OK), no blocker open, and "unchanged" on his own folder.
+**Pass rule:** the Judge answers of FR-BRW-01 and -02 are at least "OK" (grid speed: fast or OK), no blocker open, "unchanged" on his own folder, and "yes" or "mostly" to "could you tell what to do?" on items 1 to 9. **Before hand-off:** usability review of flows U1 to U5, no open blocker or major.
 **What we want to learn:** does the grid *feel* right (tile shape and spacing, whether a whole photo or a crop is shown), and is the first-use path as easy as T1 to T10 promise.
 
 ## Trial 2: Gt-BRW-2, lightbox viewer
@@ -52,16 +54,16 @@ Double-click or Return opens the photo large, instantly or nearly; next and prev
 Colour is converted from the photo's profile to sRGB; Keith compares with macOS Preview.
 **What to try (draft):** open a photo (does it appear instantly?); hold the right arrow through 100 photos (never waited, sometimes, often); zoom to 100% and pan (does zoom feel natural?); open the same photo in Preview side by side (same colour, slightly different, clearly different; a screenshot of both goes in the feedback);
 open a portrait photo shot sideways; open a damaged file; show and hide the properties panel; full screen and back; Reveal in Finder from the lightbox; the "unchanged" check again.
-**Pass rule:** every Judge answer in FR-BRW-04, -06 and -09 at least "OK"; colour "same" or "slightly different" with the reason recorded.
+**Pass rule:** every Judge answer in FR-BRW-04, -06 and -09 at least "OK"; colour "same" or "slightly different" with the reason recorded; "could you tell what to do?" yes or mostly. **Before hand-off:** usability review of flows U6 and U7 and a re-check of U1 to U5, no open blocker or major.
 
 ## Trial 3: Gt-BRW-3, keyboard navigation, selection and remembered state
 **Built in sub-phase 2.5.** FR-BRW-03, -07, -11; FR-FND-05.
 Click, Shift-click and Command-click selection, select all, first and last; a visible selection count; **a shortcut sheet** generated from the same table the app uses; every flow possible from the keyboard with a visible focus ring; the app reopens at the last folder, scroll position and tile size; light and dark appearance follow the system and update live.
 **What to try (draft):** do open folder, find a photo, open it and close it **using only the keyboard**; select a range with Shift and with Command; open the shortcut sheet (does it match what you can actually press?); quit and reopen (does it return to where you were?); switch the Mac between light and dark while the app is open; delete the `data/` folder and reopen (sane defaults?).
-**Pass rule:** the keyboard-only task completes with no pointer (a failure is a defect, not a nit); the Judge answers of FR-BRW-03, -07 and -11 at least "OK".
+**Pass rule:** the keyboard-only task completes with no pointer (a failure is a defect, not a nit); the Judge answers of FR-BRW-03, -07 and -11 at least "OK"; "could you tell what to do?" yes or mostly. **Before hand-off:** usability review of flows U8 to U10 and a re-check of all earlier flows, no open blocker or major.
 
 ## After the three trials: polish and exit (sub-phase 2.6)
-Accessibility pass including a **VoiceOver walk-through by Keith** (open folder, browse, open photo), performance at 1k and 10k and the 100k run, snapshots at 1x and 2x, edge cases, then the **Gx-ux** review by Keith and the Phase 2 exit (Gn) with the quality report and the "How we built the viewer" narrative. Polish of a feature group starts only after its trial verdict is recorded (gate Gt).
+A **full usability review at the exit** by a reviewer who has not seen the earlier reports, with the findings summary in the quality report and the narrative. Accessibility pass including a **VoiceOver walk-through by Keith** (open folder, browse, open photo), performance at 1k and 10k and the 100k run, snapshots at 1x and 2x, edge cases, then the **Gx-ux** review by Keith and the Phase 2 exit (Gn) with the quality report and the "How we built the viewer" narrative. Polish of a feature group starts only after its trial verdict is recorded (gate Gt).
 
 ## What each trial needs from Keith
 Ten minutes, his Mac, and one folder of his own photos. Nothing else: no accounts, no installs, no build tools.

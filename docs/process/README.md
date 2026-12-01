@@ -8,6 +8,7 @@ How Leoht is built, in public. Per `LEOHT_PLAN.md`, each phase produces working 
 | [phase-gates.md](phase-gates.md) | Phase entry/exit criteria, human-in-the-loop gates, GitHub Issues/PRs as the coordination surface. |
 | [phase-2-plan.md](phase-2-plan.md) | Phase 2 (viewer and grid UI): sub-phases, PR-by-PR plan and sizing, risks, and the decisions Keith must make. |
 | [phase-2-test-strategy.md](phase-2-test-strategy.md) | How the UI is tested: model tests, headless interaction tests, snapshots, work counts, performance targets. |
+| [usability-review.md](usability-review.md) | The periodic usability review (FR-FND-15): heuristics, task flows, walkthrough screenshots, severities, who reviews and when. Findings are logged in [usability/findings.md](usability/findings.md). |
 | [trials/](trials/) | Checklists of the early trials: `gt-lib.md` (published) and `gt-brw.md` (planned, three trials). |
 | [trial-checklist-template.md](trial-checklist-template.md) | The checklist every early feature trial (gate Gt) follows, so trials stay very easy to run. |
 | [task-dispatch-template.md](task-dispatch-template.md) | The brief every agent task starts from. |

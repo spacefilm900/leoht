@@ -1,7 +1,7 @@
 # ADR-0010: UI architecture for the viewer and grid (Phase 2)
 
 * Status: **Proposed** (needs Keith's approval, gate Gx-arch)
-* Date: 2026-12-01
+* Date: 2026-12-01 (revised the same day after Keith's decisions t70u to t74u; still Proposed)
 * Deciders: Keith Haviland (owner), Leoht Master (coordinator)
 
 ## Context and problem statement
@@ -18,6 +18,12 @@ thumbnail cache outside the library (ADR-0006), a decode `MemoryBudget` (ADR-000
 can run while a writer writes. What does not exist: queries for a window of photos, a per-photo on-demand thumbnail call,
 a report of *which folders* a watcher batch changed, and a decode for viewing (not thumbnailing).
 
+**Why egui, said plainly.** egui is chosen because it is the **fastest route to seeing Keith's photos on screen** and because it also runs on
+Windows and Linux (Phase 6). It is **not** chosen for native feel: an egui window does not look or behave like a Mac app, and Keith's design goal is
+that the Mac version ultimately does. The agreed strategy is therefore two front ends over one engine: egui first, then a native Mac UI in Swift in a later named
+phase (Phase 5b, FR-MAC-09). Building the second UI is also a deliberate test of the engine and UI separation and a case-study milestone, which is why
+the boundary rules below are enforced by CI rather than left to good intentions. **Rust stays the permanent engine.**
+
 ## Decision drivers
 * Every FR-FND-07 row that touches the UI: frame preparation 8 ms, jump to a position 200/300/500 ms (1k/10k/100k), warm
   start 1 s / 1.5 s / 3 s, lightbox next image 50 ms, memory 500 MB / 800 MB / 1.5 GB.
@@ -25,17 +31,17 @@ a report of *which folders* a watcher batch changed, and a decode for viewing (n
 * Most of the UI logic (layout, selection, keys, tree, viewer state) must be testable as plain Rust, with no window and no GPU.
 * Originals are never written (FR-FND-01); the UI adds no hidden data (FR-FND-04): view state lives in an app preferences file.
 * Trials T1 to T10 (ADR-0008), unsigned build for Keith only, macOS 15+ on Apple Silicon (FR-FND-11).
-* A later toolkit change (Tauri, SwiftUI over FFI) must not mean rewriting the logic (ADR-0001, FR-FND-06 reassessment in Phase 5).
+* A second, native front end (Swift, Phase 5b) must be possible **without engine changes**, and any leak found must be documented (FR-MAC-09, ADR-0001).
+* The UI must be easy to understand and use (FR-FND-15), which the model's action, string and error tables make checkable.
 * Clean-room: behaviour from our requirements only (`CLEAN_ROOM.md`).
 
 ## Considered options
 1. **egui and eframe, with the logic in a toolkit-free crate. (chosen for Phase 2)**
 2. egui with the logic written inside the egui code (fastest first week, untestable and locked in).
-3. Tauri (web front end) now: richer look, but a second language and a bridge before the engine API has settled.
-4. SwiftUI over FFI now: most native, but unverified licence and tooling terms (Appendix A.2), a Swift toolchain in CI, and slower agent iteration.
+3. Tauri (web front end) now: richer look, but a second language and a bridge before the engine API has settled. No longer the planned later UI (Keith, 2026-12-01).
+4. SwiftUI and AppKit over a Rust-to-Swift boundary **now**: most native, but a Swift toolchain in CI, unreviewed Apple terms (Appendix A.2), a boundary designed before the engine API has settled, and a slower route to Keith seeing his photos. **Not now: this becomes Phase 5b** (section 11).
 
-Not evaluated in depth: other Rust toolkits (iced, Slint and so on). The plan already chose egui for Phases 1 and 2, and
-FR-FND-06 makes Phase 5 the point to reassess; the model split below is what keeps that reassessment cheap.
+Not evaluated in depth: other Rust toolkits (iced, Slint and so on). The plan already chose egui for Phases 1 and 2; the model split below is what keeps a second front end cheap.
 
 ## Decision
 ### 1. Crates
@@ -47,8 +53,14 @@ FR-FND-06 makes Phase 5 the point to reassess; the model split below is what kee
   events into model actions, plus the backend glue below. The app binary is `leoht-ui`.
 * **Engine additions stay in the engine crates**, so the CLI and tests use them too (FR-FND-09): windowed queries in
   `leoht-catalog`, the on-demand thumbnail service and the watcher bridge in `leoht-library`, the view decode in `leoht-thumb`.
-* **Layering is checked:** engine crates never depend on `leoht-ui*`; `leoht-ui-model` never depends on egui; an `xtask`
-  check reads `cargo metadata` and fails otherwise. The trial is a `trial` cargo feature on `leoht-ui`, off in normal builds (T10).
+* **Layering is enforced by CI, from Phase 2.1:** `cargo xtask check-ui-boundary` (new, part of `cargo xtask ci`, in the same style as `check-trial` and its
+  list file) reads `cargo metadata` for the **whole dependency closure** (normal, build and dev dependencies, all features) of `leoht-core`, `leoht-catalog`, `leoht-scan`,
+  `leoht-edit`, `leoht-thumb`, `leoht-library`, `leoht-testkit` and `leoht-ui-model`, and **fails if any GUI crate appears**. The forbidden list is a visible file (`xtask/gui-crates.txt`): `egui`, `eframe`
+  and every `egui-*` and `egui_*` crate, `winit`, `wgpu`, `glutin`, `raw-window-handle`, `accesskit*`, `iced*`, `slint*`, `tauri*`, `objc2-app-kit` and similar, extended in the same PR that adds any
+  GUI dependency. It also fails if an engine crate or `leoht-ui-model` depends on `leoht-ui` or any `leoht-ui*` crate other than the model. The check has unit tests on fake metadata (a clean graph passes; a graph with
+  egui two levels down, as a dev dependency, or behind a feature fails with the offending path in the message) and runs on the real workspace in CI. The trial is a `trial` cargo feature on `leoht-ui`, off in normal builds (T10).
+* **Plain data across the line:** the commands, events and query results that cross between the model, the backend and the screens use plain owned data (paths, numbers, strings, enums, byte buffers),
+  with no UI types, no lifetimes and no generics in public signatures, so that a second front end (section 11) can use the same shapes.
 * **Rust version:** eframe 0.37 and egui_kittest 0.37 need Rust 1.95 (`rfd` 0.18 needs 1.92), above the workspace MSRV of 1.91.
   `leoht-ui` therefore sets its own `rust-version = "1.95"`; the engine crates keep 1.91. The pinned toolchain (1.100.0) is unaffected.
 
@@ -117,7 +129,8 @@ explicitly (see Sources). eframe 0.37 asks for `wgpu ^30.0`, so a lockfile updat
   shortcut sheet (FR-BRW-03) and the accessibility labels are all generated from it, so they cannot drift. Mac conventions: Command-click, Shift-click, arrows, Space, Return, Escape.
 * **Focus:** exactly one focus owner (tree, grid, lightbox, panel) is held in the model, drawn with a visible ring; Tab moves between owners; no trap (FR-FND-05).
 * **Accessibility:** egui exposes an AccessKit tree and eframe enables it by default; egui_kittest 0.37 already fails a test when an input widget has no accessible name. How far VoiceOver gets with a custom virtual grid is **unverified**; spike 2.0 reports it and Phase 5 reassesses the toolkit (FR-FND-06).
-* **Strings:** all user-visible text is in the model's string table; a lint-style test fails on literals elsewhere (FR-FND-12).
+* **Strings:** all user-visible text is in the model's string table; a lint-style test fails on literals elsewhere (FR-FND-12), and on internal terms and over-long labels (FR-FND-15).
+* **Easy to use (FR-FND-15):** the model also holds an **error table** (title, plain explanation, next step for every error kind) and an **empty-state table** (what the screen says and the action it offers); tests require every entry to be complete, every action to have a visible route, and the first screen to have one primary action. The periodic usability review (`docs/process/usability-review.md`) checks the rest.
 
 ### 9. State and preferences
 Last folder, scroll anchor (a path), tile size, panel state and sort order are written to a small `preferences.json` in the platform's application-support folder
@@ -133,13 +146,24 @@ Last folder, scroll anchor (a path), tile size, panel state and sort order are w
 * **Rehearsal:** `trial/rehearse.sh` gains an app mode: builds the bundle, checks arm64, minimum version and the signature, removes `quarantine` as the README says, starts the app with `--smoke` (opens the samples, renders a fixed number of frames, writes a report, exits)
   and compares hashes before and after. It cannot show the real window, Gatekeeper or a person; where it cannot, the record says "NOT TESTED" or "PARTIAL".
 
+### 11. A second UI: native Mac, in Swift (Phase 5b), and the boundary
+Keith's strategy (2026-12-01): egui first; later, a native Mac UI in SwiftUI and AppKit over the same Rust engine, as a test of the separation. This ADR does **not** fix the technology of that boundary; it fixes what the Phase 2 work must leave true and what the later phase has to decide.
+* **What must be true after Phase 2:** the engine and the model have no GUI dependency (section 1, CI), cross the line in plain data, report events from background threads without needing a UI object, and hand pictures over as files in the thumbnail cache or as byte buffers, never as toolkit textures.
+* **Shape of the boundary (at a high level):** a thin Rust crate (say `leoht-ffi`) exposes the engine and, where useful, the model to Swift: open a library, tree and window queries, thumbnail and view-image requests, watcher events, preferences, reveal in Finder. Swift owns windows, menus, lists and appearance.
+  Two reuse levels are possible and are an **open choice for that phase**: *thin*, where Swift calls engine-level queries and does its own layout, selection and keys with native controls (likely, since AppKit has virtualised collection views and standard selection), and *thick*, where Swift renders the model's layout and selection. Thumbnails are ordinary image files in the cache, which Swift can load directly.
+* **Technology options, open for that phase:** a C ABI (hand-written header, or generated with `cbindgen`) or a UniFFI-style generated binding layer. Both need `unsafe` in the glue; the workspace forbids it (`unsafe_code = "forbid"`), so the glue lives in its own crate with a scoped, reviewed exception that Keith approves in that phase's ADR, and the engine and model crates keep the ban.
+  Questions that ADR must answer: how Rust background events reach the Swift main actor, who owns image buffers, error mapping, how the Swift build runs in CI on `macos-15`, and whether the Swift UI is launched from Xcode or built by `xtask`.
+* **Success measure:** the Swift UI needs no engine changes, or every leak is found, documented (what leaked, why, how it was fixed) and counted in the phase's exit report (FR-MAC-09). The usability findings logged against egui that are Mac-convention gaps become part of the Swift UI's checklist.
+* **What is not decided here:** timing (default after the focused core; Keith may pull it forward), the boundary technology, whether Windows and Linux keep using egui (assumed), and how Phase 5's Mac polish is split between the two UIs (decided at Phase 5 entry; FR-MAC-05 already allows "a native layer").
+
 ## Consequences
 * Good: the UI never blocks and its logic is testable without a window; the grid's work does not grow with the library; the same engine calls serve the CLI and tests; a later toolkit swap reuses the model.
 * Good: a thin first slice (tree and grid on the existing engine) can reach Keith early because the model reads photos through `BrowseSource`; the scalable implementation replaces the simple one behind the same trait.
 * Bad / costs: two new crates, a backend with several threads (more to test: ordering, cancellation, stale replies), a separate Rust version for `leoht-ui`, and a much larger dependency tree from wgpu and winit that `cargo-deny` and the size check must accept.
-* Bad / risks (all unverified until the spike): macOS colour management on wide-gamut screens, VoiceOver on a virtual grid, deterministic headless snapshots on the CI Mac, first-sight cost of hashing full-size photos, and a possible `unsafe` need.
-* Follow-ups: ADR-0008 addendum for the app bundle; `xtask check-layering`; Appendix A.2 rows (done in the planning PR); a Phase 5 toolkit reassessment.
+* Good: the case study gets a real test of the separation: the second UI either needs no engine changes or the leaks are on record.
+* Bad / risks (all unverified until the spike): the egui UI will not feel Mac-native (known, accepted by Keith as the cost of speed); macOS colour management on wide-gamut screens, VoiceOver on a virtual grid, deterministic headless snapshots on the CI Mac, first-sight cost of hashing full-size photos, and a possible `unsafe` need.
+* Follow-ups: ADR-0008 addendum for the app bundle; `cargo xtask check-ui-boundary` and `xtask/gui-crates.txt` (Phase 2.1); Appendix A.2 rows (done in the planning PR); an ADR for the Rust-to-Swift boundary at Phase 5b entry; the usability review log (`docs/process/usability/`).
 
 ## Sources (clean-room rule 4)
-Our requirements (`docs/spec/01-foundations.md`, `02-library-and-viewing.md`) and ADR-0001, -0006, -0007, -0008, -0009. egui and eframe 0.37.0 and egui_kittest 0.37.0 metadata (crates.io API, 2026-12-01; changelog of
+Keith's decisions of 2026-12-01 (t70u to t74u: egui first, native Swift UI later, boundary check, easy-to-use requirement, periodic usability review). Our requirements (`docs/spec/01-foundations.md`, `02-library-and-viewing.md`) and ADR-0001, -0006, -0007, -0008, -0009. egui and eframe 0.37.0 and egui_kittest 0.37.0 metadata (crates.io API, 2026-12-01; changelog of
 egui_kittest on GitHub). egui issue 2712 "Correct color on wide-gamut displays". wgpu pull request 10286 and issue figcraft 1538 on the macOS layer colour space (third-party reports; **not yet verified by us**). No Picasa software, screenshots or assets were used.

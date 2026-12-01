@@ -1,6 +1,6 @@
 # Spec 05: Mac polish and sharing (FR-MAC) and Later phases (FR-LAT)
 
-FR-MAC is Phase 5; FR-LAT is Phase 6 and later. Trial: **Gt-MAC**; later groups get their own trials at phase entry.
+FR-MAC is Phase 5 (FR-MAC-09, the native Swift UI, is Phase 5b); FR-LAT is Phase 6 and later. Trial: **Gt-MAC**; later groups get their own trials at phase entry.
 Items marked *Widening* start only after gate Gf confirms the focused core meets its quality bar (Core Principle 6).
 Vocabulary: [`functional-spec.md`](functional-spec.md#2-how-to-read-this-specification).
 
@@ -49,6 +49,13 @@ Opening a single photo from Finder shows it instantly in a light viewer without 
 *Phase 5 · Widening · Traces: OUT-03*
 Selected photos can be sent through the macOS share sheet (Mail, Messages, AirDrop) resized to a chosen size; no account integration.
 - **Auto** (`integration`): the files handed to the share sheet are correctly resized copies; originals untouched.
+
+### FR-MAC-09 A second, native Mac UI on the same engine *(Widening; Phase 5b; timing open)*
+*Phase 5 (named Phase 5b in the plan) · Widening · Traces: Keith's decisions of 2026-12-01 (t70u to t73u), ADR-0001, ADR-0010*
+The Mac version ultimately feels Mac-native, so a second front end is written in Swift (SwiftUI and AppKit) over the **same Rust engine**, which stays the permanent engine. The egui UI (Phase 2) stays as the first UI and the cross-platform one. The second UI is also a **deliberate test of the engine and UI separation** and a case-study milestone. **Success measure:** the Swift UI needs **no engine changes**, or every change it forces is a "leak" that is found, documented (what leaked, why, the fix) and counted in the exit report.
+- **Auto** (`integration`, `unit`): the Swift app builds in CI against the engine through the boundary chosen in the phase's ADR and lists a fixture library, shows thumbnails and opens a photo in a smoke test; `cargo xtask check-ui-boundary` (ADR-0010, from Phase 2.1) still passes; a CI check lists every change to an engine crate made in the phase's PRs, and the exit report names each one as a documented leak or confirms there were none.
+- **Judge** (Gt-MAC, and the usability review): the FR-MAC-01 checklist ("does it behave like a Mac app?") is answered for the native UI against the same photos; the usability findings logged against the egui UI that are Mac-convention gaps (for example menus, standard shortcuts, window behaviour) are re-checked and closed or explained.
+- Default placement: after the focused core meets its quality bar (gate Gf); Keith may pull it earlier, for example right after Phase 2, to test the separation while the engine surface is still small.
 
 ## Later phases (FR-LAT), Phase 6 and later
 
