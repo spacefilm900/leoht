@@ -110,7 +110,11 @@ pub fn run_window_test(hold: Duration) -> eframe::Result<WindowReport> {
 fn request_screenshot(ctx: &egui::Context, path: std::path::PathBuf) {
     let callback = egui::ScreenshotCallback::new(move |shot| {
         let [w, h] = shot.size;
-        let rgba: Vec<u8> = shot.pixels.iter().flat_map(|c| c.to_array()).collect();
+        let rgba: Vec<u8> = shot
+            .pixels
+            .iter()
+            .flat_map(egui::Color32::to_array)
+            .collect();
         if let (Ok(w), Ok(h)) = (u32::try_from(w), u32::try_from(h))
             && let Some(img) = image::RgbaImage::from_raw(w, h, rgba)
         {
