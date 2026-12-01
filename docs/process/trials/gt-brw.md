@@ -43,7 +43,7 @@ and the welcome text says so), no selection beyond a highlighted tile, no editin
 7. Change the folder sort between name, date and size. Does the order make sense?
 8. Use only the keyboard to move through the folder tree (arrows, Right to expand, Left to collapse). Anything you could not do?
 9. Right-click a photo and choose **Reveal in Finder**. Does the right Finder window open?
-10. Quit; reopen; **Help > Copy trial details** and read the line that says your original files are unchanged.
+10. Quit; reopen; **Help > Copy trial details** and read the line that says your original files are unchanged (a size and modification-time check; byte hashes are compared in CI for the samples only).
 
 **Pass rule:** the Judge answers of FR-BRW-01 and -02 are at least "OK" (grid speed: fast or OK), no blocker open, "unchanged" on his own folder, and "yes" or "mostly" to "could you tell what to do?" on items 1 to 9. **Before hand-off:** usability review of flows U1 to U5, no open blocker or major.
 **What we want to learn:** does the grid *feel* right (tile shape and spacing, whether a whole photo or a crop is shown), and is the first-use path as easy as T1 to T10 promise.

@@ -2,8 +2,7 @@
 
 Status: **proposed 2026-12-01** with the Phase 2 plan, for Keith's review. Builds on `docs/spec/` (FR-BRW, FR-FND), ADR-0003
 (quality standards), ADR-0010 (UI architecture) and the Phase 1 harness (`leoht-testkit`, `cargo xtask gen-library`, the `Volume`
-and `Full-size` workflows). A requirement is not "done" in Phase 2 until its `Auto` line below exists and runs in CI; a
-`Judge` line is answered by Keith in a trial and recorded on the trial issue.
+and `Full-size` workflows). A requirement is not "done" in Phase 2 until every `Auto` line of its entry in `docs/spec/` (FR-BRW and FR-FND) is implemented by a test at one of the levels in the "Levels" table and runs in CI; each `Judge` line is answered by Keith in a trial and recorded on the trial issue, and each `usability` line by the usability review.
 
 ## The idea in one paragraph
 Put as much of the UI as possible where it can be tested as plain Rust (`leoht-ui-model`), drive the rest headless with
@@ -43,7 +42,7 @@ Preview, and whether the folders look like Finder.
 
 ## 2. Backend integration tests
 * **Windowed queries:** for random folders, sorts and windows, "the window equals the same slice of the full list" (property test); the count matches.
-* **Thumbnail service:** visible requests are served before margin requests; a cancelled request is not decoded; duplicate requests decode once; peak memory stays within the
+* **Thumbnail service:** visible requests are served before prefetch-margin requests (the margin is at most two rows ahead in the scroll direction, as in FR-BRW-02); a cancelled request is not decoded; duplicate requests decode once; peak memory stays within the
   decode budget under a burst of 2,000 requests (the Linux `/proc/self/clear_refs` and `VmHWM` technique already used in `tests/thumb_memory.rs`); hash write-back contention with a running scan loses nothing.
 * **Watcher bridge:** adding, removing and renaming files and folders in a watched fixture changes the tree within **5 s** (FR-LIB-02, now seen from the UI side); a dropped event is repaired by the reconcile and produces a delta.
 * **View decode:** orientation is right for all eight EXIF values; an embedded profile converts to the expected sRGB values within a stated tolerance; a truncated file gives the damaged reason, not a grey picture.
@@ -61,7 +60,7 @@ Preview, and whether the folders look like Finder.
 ## 4. Snapshot tests: few, small and honest
 * **What:** one tile in each state (loading, thumbnail, unsupported, damaged), the folder tree with expanded and collapsed nodes, the grid at three sizes, the lightbox chrome, the properties panel,
   at **1x and 2x**, in **light and dark** (FR-BRW-02, -05, -07, -10). Fixtures are generated pictures (`leoht-testkit`); no real photo is used as a golden.
-* **Where:** macOS CI only. Rendering differs between operating systems and GPUs; egui_kittest keeps per-OS thresholds and prefers a software rasteriser, so the macOS goldens are the reference. Linux runs levels 1 to 3 only.
+* **Where:** macOS CI only. Rendering differs between operating systems and GPUs; egui_kittest keeps per-OS thresholds and prefers a software rasteriser, so the macOS goldens are the reference. Linux runs levels 1 to 3 and the work-count tests (level 5) only.
 * **Rules:** low resolution, default threshold (no raising `max_failed_pixels` beyond a handful, as the egui_kittest guidance says); a changed golden is a reviewed PR that shows the old and new image; `*.new.png` and `*.diff.png` are git-ignored; a size check keeps all goldens under 5 MB.
 * **Spike question (2.0):** is a rendering identical on two runs and on two runners? If not, snapshots stay advisory and the interaction tests carry the load.
 
@@ -74,7 +73,7 @@ The most useful proof that the grid is virtualised is a count, not a timer:
 
 ## 6. Performance checks and starting-point targets
 Targets are **starting points** (Keith accepted the FR-FND-07 table on 2026-11-27 as such). Baselines are recorded as the median of at least five CI runs and a
-check fails only when it is more than 25% and 100 ms slower than the baseline **and** slower than the slowest recorded run (the rule in `perf/README.md`). Rows marked *new* are proposed here and need Keith's acceptance with this plan.
+check fails only when it is more than 25% and 100 ms slower than the baseline **and** slower than the slowest recorded run (the rule in `perf/README.md`). For the memory (RSS) rows the time threshold cannot apply: the check fails when RSS is more than 25% and 50 MiB above the baseline and above the highest recorded run (proposed here; needs Keith's acceptance with this plan). Rows marked *new* are proposed here and need Keith's acceptance with this plan.
 
 | Metric | 1k | 10k | 100k | How it is measured |
 |---|---|---|---|---|

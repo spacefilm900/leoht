@@ -1,7 +1,7 @@
 # Spec 05: Mac polish and sharing (FR-MAC) and Later phases (FR-LAT)
 
 FR-MAC is Phase 5 (FR-MAC-09, the native Swift UI, is Phase 5b); FR-LAT is Phase 6 and later. Trial: **Gt-MAC**; later groups get their own trials at phase entry.
-Items marked *Widening* start only after gate Gf confirms the focused core meets its quality bar (Core Principle 6).
+Items marked *Widening* start only after gate Gf confirms the focused core meets its quality bar (Core Principle 6). **Exception:** Keith may pull FR-MAC-09 (Phase 5b) earlier by an explicit decision recorded in `STATUS.md`; it is the one Widening item for which that option is open, because its purpose is to test the engine and UI separation early.
 Vocabulary: [`functional-spec.md`](functional-spec.md#2-how-to-read-this-specification).
 
 ## Mac polish and sharing (FR-MAC), Phase 5

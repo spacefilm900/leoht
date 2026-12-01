@@ -134,7 +134,7 @@ explicitly (see Sources). eframe 0.37 asks for `wgpu ^30.0`, so a lockfile updat
 
 ### 9. State and preferences
 Last folder, scroll anchor (a path), tile size, panel state and sort order are written to a small `preferences.json` in the platform's application-support folder
-(**in the trial: the `data/` folder next to the app**, so deleting the trial folder removes everything, T9). Deleting it gives defaults (FR-BRW-11). Preferences never go in the library folder. Writes are atomic (temp file and rename).
+(**in the trial: the `data/` folder next to the app**, so deleting the trial folder removes everything, T9). The trial build also sets the **cache root** (catalog and thumbnails, ADR-0006) to `data/cache` through the override ADR-0006 already defines (`LEOHT_CACHE_DIR` / the `--cache-dir` equivalent), because the default `~/Library/Caches/Leoht` lies outside the trial folder; a rehearsal check fails if anything is written outside `leoht-trial/` (apart from the saved window state macOS keeps, which the checklist removes). Deleting it gives defaults (FR-BRW-11). Preferences never go in the library folder. Writes are atomic (temp file and rename).
 
 ### 10. Trial builds (extends ADR-0008, which covers command-line trials only)
 * The trial is `leoht-trial-macos-arm64.zip` holding `Leoht.app` (arm64 only, minimum system 15.0), `samples/` (generated JPEG and PNG, two damaged on purpose) and a short README; one folder to get, one folder to delete.

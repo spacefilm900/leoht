@@ -29,7 +29,7 @@ observed; this is said in every review report. Findings are **verified before th
 1. The **task list** for the slice (below) and the sample library (generated; no real photos in committed screenshots).
 2. A **walkthrough capture**: a numbered screenshot for every step of every task flow, at 1x and 2x, light and dark, plus a log of the key and pointer events that moved between steps. The capture is produced by the app itself (`--walkthrough <script>`, an extension of the `--smoke` mode planned in ADR-0010 section 10) so that it is repeatable and comparable between builds.
 3. The **error and empty-state catalogue** from the model (every state the user can reach), rendered once each.
-4. The previous reports and the findings log, so the reviewer can check what was fixed.
+4. The previous reports and the findings log, so the reviewer can check what was fixed. This item is given to the **re-review** of earlier findings and is **withheld from the fresh reviewer** at the phase-exit review, who sees items 1 to 3 only.
 
 ## Phase 2 task flows (the starting list)
 | # | Task (first-time user, no help) | Slice |
