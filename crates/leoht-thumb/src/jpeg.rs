@@ -39,12 +39,13 @@ const BYTES_PER_REDUCED_PIXEL: u64 = 8;
 /// under-counting would let a huge file past the cap, so it is charged at 6.
 const BYTES_PER_PROGRESSIVE_PIXEL: u64 = 6;
 
-/// Rounds a length up to a whole number of 32-pixel units. The decoder pads every
-/// component to whole MCUs: 8 pixels for 4:4:4, 16 for 4:2:0, and up to 32 when a
-/// sampling factor is 4, so a very narrow picture costs far more than width x height
-/// suggests. Assuming the largest MCU costs under 1% on a real photo.
+/// Rounds a length up to a whole number of 96-pixel units. The decoder pads every
+/// component to whole MCUs, which are 8 x (sampling factor) pixels: 8, 16, 24 or 32.
+/// 96 is a multiple of all four, so whatever the sampling factors, the padding is
+/// covered, and a very narrow picture costs far more than width x height suggests.
+/// On a real photo the over-charge is under 1%.
 fn padded(length: u16) -> u64 {
-    u64::from(length).div_ceil(32) * 32
+    u64::from(length).div_ceil(96) * 96
 }
 
 /// Working bytes needed to decode a `full`-size picture reduced to `reduced`.
