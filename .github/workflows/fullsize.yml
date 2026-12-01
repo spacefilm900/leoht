@@ -73,8 +73,11 @@ jobs:
           for cmd in "scan" "thumbs" "scan" "verify --hashes" "list --json"; do
             n=$((n + 1))
             name="$n-$(echo "$cmd" | tr ' ' '-')"
+            # Keep the exit status: a failed `leoht thumbs` can still report a small peak RSS.
+            status=0
             ${{ matrix.time_cmd }} target/release/leoht --cache-dir "$RUNNER_TEMP/cache" $cmd "$lib" \
-              > /dev/null 2> "perf-results/$name.txt" || true
+              > /dev/null 2> "perf-results/$name.txt" || status=$?
+            echo "$status" > "perf-results/$name.status"
             # `|| true`: a missing line must not abort here, the memory step below reports it.
             wall=$(grep -Ei 'elapsed \(wall clock\)|real' "perf-results/$name.txt" | head -1 | sed 's/^[[:space:]]*//' || true)
             rss=$(grep -Ei 'maximum resident set size' "perf-results/$name.txt" | sed 's/^[[:space:]]*//' || true)
@@ -84,6 +87,10 @@ jobs:
         shell: bash
         run: |
           # `time -l` (macOS) reports bytes, `time -v` (Linux) KiB. Peak RSS of `leoht thumbs`.
+          if [ "$(cat perf-results/2-thumbs.status 2>/dev/null)" != 0 ]; then
+            echo "::error::\`leoht thumbs\` failed (exit $(cat perf-results/2-thumbs.status 2>/dev/null)); its RSS does not count"
+            exit 1
+          fi
           raw=$(grep -Ei 'maximum resident set size' perf-results/2-thumbs.txt | grep -Eo '[0-9]+' | head -1 || true)
           if [ -z "$raw" ]; then
             echo "::error::no 'maximum resident set size' in perf-results/2-thumbs.txt (did \`leoht thumbs\` run?)"
