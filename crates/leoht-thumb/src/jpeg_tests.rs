@@ -57,25 +57,28 @@ fn a_big_photo_is_decoded_at_a_fraction_of_its_size() {
 }
 
 #[test]
-fn a_photo_smaller_than_the_target_is_not_reduced() {
+fn a_photo_smaller_than_the_target_is_left_to_the_full_decoder() {
     let dir = tempfile::tempdir().unwrap();
     let path = write(&dir, "small.jpg", &jpeg(100, 80));
-    let reduced = decode_reduced(&path, 256, &budget()).unwrap().unwrap();
-    assert_eq!(reduced.image.dimensions(), (100, 80));
+    assert!(decode_reduced(&path, 256, &budget()).unwrap().is_none());
+    // 640 x 480 for a 256 px thumbnail: 1/2 would give 320 x 240, under the 512 px
+    // headroom on both axes, so it is not reduced either.
+    let path = write(&dir, "vga.jpg", &jpeg(640, 480));
+    assert!(decode_reduced(&path, 256, &budget()).unwrap().is_none());
 }
 
 #[test]
 fn a_grey_jpeg_becomes_grey_rgb() {
     let dir = tempfile::tempdir().unwrap();
-    let pixels: Vec<u8> = (0..64u32 * 64)
+    let pixels: Vec<u8> = (0..640u32 * 480)
         .map(|i| u8::try_from(i % 251).unwrap())
         .collect();
     let mut bytes = Vec::new();
     JpegEncoder::new_with_quality(&mut bytes, 95)
-        .write_image(&pixels, 64, 64, ExtendedColorType::L8)
+        .write_image(&pixels, 640, 480, ExtendedColorType::L8)
         .unwrap();
     let path = write(&dir, "grey.jpg", &bytes);
-    let reduced = decode_reduced(&path, 256, &budget()).unwrap().unwrap();
+    let reduced = decode_reduced(&path, 64, &budget()).unwrap().unwrap();
     assert!(reduced.image.pixels().all(|p| p[0] == p[1] && p[1] == p[2]));
 }
 
