@@ -68,13 +68,34 @@ jobs:
         run: |
           mkdir -p spike-out
           export LEOHT_UI_SCREENSHOT="$PWD/spike-out/window-framebuffer.png"
-          ./target/release/leoht-ui --window-test --hold-seconds 8 > spike-out/hold.txt 2>&1 &
+          ./target/release/leoht-ui --window-test --hold-seconds 20 > spike-out/hold.txt 2>&1 &
           pid=$!
-          sleep 5
-          code=0; screencapture -x spike-out/screen.png || code=$?
+          sleep 3
           # What macOS's accessibility interface (the one VoiceOver uses) reports for the window.
-          # Needs the runner to allow scripting System Events; it may be refused, which is a finding.
-          ax=0; perl -e 'alarm shift; exec @ARGV' 30 osascript -e 'tell application "System Events" to tell process "leoht-ui" to get entire contents of window 1' > spike-out/accessibility.txt 2>&1 || ax=$?
+          # Asked twice: the toolkit builds its tree when an assistive client first connects, so the
+          # second answer shows what a screen reader sees once it is attached. May be refused by the runner.
+          cat > spike-out/ax.applescript <<'APPLESCRIPT'
+          tell application "System Events"
+            tell process "leoht-ui"
+              set out to ""
+              repeat with e in (entire contents of window 1)
+                try
+                  set out to out & (role of e as text) & " | name: " & (name of e as text) & " | description: " & (description of e as text) & " | value: " & (value of e as text) & linefeed
+                on error msg
+                  set out to out & "(unreadable element: " & msg & ")" & linefeed
+                end try
+              end repeat
+              return out
+            end tell
+          end tell
+          APPLESCRIPT
+          ax=0
+          for round in 1 2; do
+            echo "--- round $round" >> spike-out/accessibility.txt
+            perl -e 'alarm shift; exec @ARGV' 30 osascript spike-out/ax.applescript >> spike-out/accessibility.txt 2>&1 || ax=$?
+            sleep 2
+          done
+          code=0; screencapture -x spike-out/screen.png || code=$?
           wait $pid || true
           {
             echo "### screenshot (screencapture exit $code)"
@@ -84,7 +105,7 @@ jobs:
             echo "-- display, as macOS reports it"
             system_profiler SPDisplaysDataType 2>&1 | head -30
             echo "-- accessibility tree via System Events (osascript exit $ax)"
-            head -c 3000 spike-out/accessibility.txt
+            head -c 4000 spike-out/accessibility.txt
             echo
             echo "-- colour profile of the screen capture"
             sips -g profile -g space -g pixelWidth -g pixelHeight spike-out/screen.png 2>&1
