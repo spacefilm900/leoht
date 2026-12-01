@@ -33,11 +33,11 @@ const HEADROOM: u32 = 2;
 const BYTES_PER_REDUCED_PIXEL: u64 = 8;
 
 /// Progressive JPEGs keep every coefficient of the full-size picture (two bytes
-/// each) until the last scan is read, so they cost this much per full-size pixel
-/// whatever the reduction. Measured at about 3.2 on 4:2:0 camera files; 4 leaves a
-/// margin (4:4:4 files can need 6, which the budget's slack and the cap of one
-/// decode on its own still cover).
-const BYTES_PER_PROGRESSIVE_PIXEL: u64 = 4;
+/// each, three components) until the last scan is read, so they cost this much per
+/// full-size pixel whatever the reduction. That is the worst case, 4:4:4: 4:2:0
+/// files measure about 3.2, but the decoder does not say which it has, and
+/// under-counting would let a huge file past the cap, so it is charged at 6.
+const BYTES_PER_PROGRESSIVE_PIXEL: u64 = 6;
 
 /// A reduced picture and the orientation its EXIF asks for.
 #[derive(Debug)]
@@ -93,20 +93,23 @@ pub(crate) fn decode_reduced(
             LimitErrorKind::InsufficientMemory,
         )));
     }
-    let pixels = {
-        let _permit = budget.acquire(bytes);
-        match decoder.decode() {
-            Ok(pixels) => pixels,
-            Err(jpeg_decoder::Error::Unsupported(_)) => return Ok(None),
-            Err(e) => return Err(decoding_error(e)),
-        }
+    let permit = budget.acquire(bytes);
+    let outcome = decoder.decode();
+    let orientation = decoder.exif_data().and_then(exif_orientation);
+    // Progressive JPEGs keep their coefficient buffers inside the decoder after `decode`
+    // returns: free them *before* handing the memory back to the budget.
+    drop(decoder);
+    drop(permit);
+    let pixels = match outcome {
+        Ok(pixels) => pixels,
+        Err(jpeg_decoder::Error::Unsupported(_)) => return Ok(None),
+        Err(e) => return Err(decoding_error(e)),
     };
     let rgb = if info.pixel_format == PixelFormat::L8 {
         pixels.iter().flat_map(|&g| [g, g, g]).collect()
     } else {
         pixels
     };
-    let orientation = decoder.exif_data().and_then(exif_orientation);
     Ok(RgbImage::from_raw(u32::from(width), u32::from(height), rgb)
         .map(|image| Reduced { image, orientation }))
 }

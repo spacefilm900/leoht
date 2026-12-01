@@ -146,10 +146,10 @@ scriptable CLI, and 1k/10k volume baselines (`docs/spec/01-foundations.md`, `doc
 * Keith's full-size photos showed that making thumbnails peaked at 836 to 955 MB, against a 500 MB budget. The cause was one full
   24-megapixel decode (about 100 MB) per worker thread, for a 256 px result.
 * Two changes: a JPEG is decoded **reduced** with `jpeg-decoder` (the DCT can rebuild blocks at 1/8 size, so a 24 MP photo is
-  decoded as 840x560), and a `MemoryBudget` (256 MiB) that every other decode reserves from, so big PNGs or progressive JPEGs queue
+  decoded as 840x560), and a `MemoryBudget` (384 MiB) that every other decode reserves from, so big PNGs or progressive JPEGs queue
   instead of piling up. Orientation is read from the EXIF data the decoder returns and applied to the finished thumbnail.
 * Result on the same photos: peak 797 MB to 57 MB, and faster (1.19 s to 0.75 s), see "Numbers". Libraries of progressive JPEGs or big
-  PNGs are slower (the budget runs two decodes at once, not eight): reported, not hidden.
+  PNGs are slower (the budget runs two or three decodes at once, not eight): reported, not hidden.
 * `tests/thumb_memory.rs` reads the process's peak RSS (Linux) around six 12 MP JPEGs and six big PNGs; with the reduced decode and the
   budget switched off it fails (JPEG phase +220 MB against a 110 MB limit), so it does guard the change. The `Full-size` workflow now fails
   above 500 MB on macOS as well.
@@ -296,7 +296,7 @@ external disk, macOS, RAW, and anything beyond 400 files; the 400-file library r
 
 **Thumbnail memory, before and after** (ADR-0009; same 40 originals and 400-file variant, same box, 5 and 3 runs, medians, GNU time).
 Before: 797 MB peak, 1.19 s (40 files); 936 MB, 11.9 s (400). After: **57 MB, 0.75 s; 79 MB, 6.5 s**. Cold cache: 0.70 s and 6.1 to 7.2 s.
-Slower cases: 18 progressive 24 MP JPEGs 1.2 s to 2.1 s (1043 to 204 MB); six 30 MP PNGs 0.38 s to 1.0 s (528 to 188 MB). The thumbnails
+Slower cases: 18 progressive 24 MP JPEGs 1.2 s to 2.3 s (1043 to about 200 MB); six 30 MP PNGs 0.38 s to 0.70 s (528 to 279 MB). The thumbnails
 are not byte-identical to the old ones (mean 2 of 255 per pixel, worst photo 4.6, in fine foliage); checked by eye on the worst one.
 
 ## Lessons for the next phase

@@ -28,18 +28,18 @@ memory and time was spent on pixels that were thrown away.
   scale whose long edge is at least twice the thumbnail's, then finishes with the existing Lanczos resize. A 24 MP photo is
   decoded as 840x560. The file is streamed, never held whole. EXIF orientation is read with `kamadak-exif` from the data the
   decoder returns, as the scanner reads it, and is applied to the finished thumbnail, not to the decoded picture.
-* `MemoryBudget` (256 MiB by default, about half of the browsing budget) hands out permits sized by each decode's expected
+* `MemoryBudget` (384 MiB by default, three quarters of the browsing budget, counted in worst-case estimates, so real use is lower) hands out permits sized by each decode's expected
   working memory. A decode waits for room; one bigger than the whole budget runs alone. Every decode other than the reduced
   JPEG path, and embedded previews, go through it. Progressive JPEGs keep their full-size coefficients, so they are charged
-  for those. A header that would need more than `MAX_DECODE_BYTES` is refused.
+  for those at the 4:4:4 worst case (6 bytes per pixel), and the decoder is dropped before the permit is returned. A header that would need more than `MAX_DECODE_BYTES` is refused.
 * JPEGs the reduced decoder does not support (CMYK, arithmetic coding, 12 bit) fall back to the full decode, under the
   budget.
 
 ## Consequences
 * Measured on Keith's 40 originals, 8 cores: peak 797 MB to 57 MB, wall time 1.19 s to 0.75 s; the 400-file variant 936 MB
-  to 79 MB and 11.9 s to 6.5 s. Pathological libraries (progressive JPEGs, large PNGs) are now slower, 1.2 s to 2.1 s and
-  0.38 s to 1.0 s, because the budget lets two decodes run at once instead of eight; their peak memory falls from 1043 and
-  528 MB to about 200 MB.
+  to 79 MB and 11.9 s to 6.5 s. Pathological libraries (progressive JPEGs, large PNGs) are now slower, 1.2 s to 2.3 s and
+  0.38 s to 0.70 s, because the budget lets two or three decodes run at once instead of eight; their peak memory falls from
+  1043 and 528 MB to about 200 and 280 MB.
 * Thumbnails differ slightly from before (mean 2 of 255 per pixel, worst photo 4.6, fine foliage detail only): the
   decoder's block scaling and the Lanczos filter see different pixels. Nothing visible; golden orientation tests pass.
 * A new dependency, `jpeg-decoder`. It is in maintenance mode upstream, which is acceptable for a decoder that only has to

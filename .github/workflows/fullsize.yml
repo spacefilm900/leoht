@@ -83,8 +83,11 @@ jobs:
         shell: bash
         run: |
           # `time -l` (macOS) reports bytes, `time -v` (Linux) KiB. Peak RSS of `leoht thumbs`.
-          line=$(grep -Ei 'maximum resident set size' perf-results/2-thumbs.txt)
-          raw=$(echo "$line" | grep -Eo '[0-9]+' | head -1)
+          raw=$(grep -Ei 'maximum resident set size' perf-results/2-thumbs.txt | grep -Eo '[0-9]+' | head -1 || true)
+          if [ -z "$raw" ]; then
+            echo "::error::no 'maximum resident set size' in perf-results/2-thumbs.txt (did \`leoht thumbs\` run?)"
+            exit 1
+          fi
           if [ "${{ runner.os }}" = macOS ]; then mb=$((raw / 1048576)); else mb=$((raw / 1024)); fi
           echo "thumbs peak RSS: ${mb} MB (budget 500 MB)" | tee -a perf-results/summary.txt
           test "$mb" -le 500

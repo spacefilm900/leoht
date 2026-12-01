@@ -87,9 +87,9 @@ files (the same photos with unique trailing bytes, 2.5 GB): thumbnails 11.8 s (3
 the informational 600 s: not yet measured. The `Full-size` workflow repeats this on CI with generated 24 MP files.
 
 **Thumbnail memory fixed (2026-12-01, ADR-0009).** JPEGs are now decoded reduced (1/8 size for a 256 px thumbnail) and every
-other decode reserves its memory from a 256 MiB budget. Same photos, same box, 5 runs (3 for 400 files), medians: **40 files:
+other decode reserves its memory from a 384 MiB budget. Same photos, same box, 5 runs (3 for 400 files), medians: **40 files:
 peak 797 MB to 57 MB, 1.19 s to 0.75 s; 400 files: 936 MB to 79 MB, 11.9 s to 6.5 s** (cold cache the same: 0.70 s and 6.1 to
-7.2 s). Honest trade-off: libraries of progressive JPEGs or big PNGs get slower (18 progressive 24 MP files 1.2 s to 2.1 s, six 30 MP
-PNGs 0.38 s to 1.0 s) because the budget lets two decodes run at once, not eight; their memory falls from 1043 and 528 MB to about
-200 MB. Thumbnails differ from the old ones by 2 of 255 per pixel on average (4.6 for the worst photo; fine detail only). The
-`Full-size` workflow now fails when `leoht thumbs` peaks above 500 MB, and `tests/thumb_memory.rs` checks it on Linux.
+7.2 s). Honest trade-off: libraries of progressive JPEGs or big PNGs get slower (18 progressive 24 MP files 1.2 s to 2.3 s, six 30 MP
+PNGs 0.38 s to 0.70 s) because the budget lets two or three decodes run at once, not eight; their memory falls from 1043 and 528 MB to about
+200 and 280 MB. Thumbnails differ from the old ones by 2 of 255 per pixel on average (4.6 for the worst photo; fine detail only). The
+`Full-size` workflow now fails when `leoht thumbs` peaks above 500 MB (generated 24 MP files, macOS and Linux), and `tests/thumb_memory.rs` (Linux) checks that six 12 MP JPEGs add under 110 MB and six big PNGs under a 100 MB budget stay under 130 MB, which is what the old code failed.
