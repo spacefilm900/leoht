@@ -203,6 +203,12 @@ fn the_estimate_counts_the_padding_of_very_narrow_pictures() {
     assert!(estimate((8192, 1), (1024, 1), true) >= 393_216);
     // A baseline file costs only its reduced picture.
     assert!(estimate((8192, 1), (1024, 1), false) < estimate((8192, 1), (1024, 1), true));
+    // Sampling factors above 1 widen the MCU (32 pixels at factor 4): a 1 x 8192 file
+    // with 4:1:1 luma needs 32 x 8192 x 2 bytes for luma plus two chroma planes.
+    assert!(estimate((1, 8192), (1, 1024), true) >= 32 * 8192 * 2 + 2 * 8 * 8192 * 2);
+    // A vertical factor of 3 makes 24-pixel MCUs, which 32 does not divide: 8192 x 32 needs
+    // 8192 x 48 samples per component, 3 components, 2 bytes.
+    assert!(estimate((8192, 32), (1024, 4), true) >= 8192 * 48 * 3 * 2);
     // A large file is not over-charged by the padding: within 1% of width x height.
     let exact = 6720_u64 * 4480 * BYTES_PER_PROGRESSIVE_PIXEL;
     let charged = padded(6720) * padded(4480) * BYTES_PER_PROGRESSIVE_PIXEL;
