@@ -5,6 +5,7 @@
 //! * `bless`        – regenerate golden-image references after an intended change.
 //! * `check-size`   – enforce the source-file size limits from ADR-0003.
 //! * `check-trial` – fail if the trial build could decode HEIC or ships HEIC samples (FR-LIB-04).
+//! * `check-ui-boundary` – fail if the engine or the UI model depends, even indirectly, on a GUI toolkit (ADR-0010).
 //! * `record-baselines` – rewrite `perf/baselines.json` as the median of the runs in `perf/samples/` (FR-FND-07).
 //! * `check-privacy` – fail if a committed photo carries GPS, serial numbers or other personal metadata (FR-FND-14).
 //! * `package-trial` – build the Gt-LIB trial zip from a built `leoht` binary.
@@ -20,6 +21,7 @@ mod package;
 mod privacy;
 mod size;
 mod trial;
+mod ui_boundary;
 mod zipfile;
 
 use std::path::PathBuf;
@@ -85,6 +87,9 @@ enum Task {
         #[arg(long)]
         root: Option<PathBuf>,
     },
+    /// Fail if any crate outside the front end depends, even indirectly, on a GUI toolkit
+    /// (ADR-0010, FR-MAC-09). The toolkits are listed in `xtask/gui-crates.txt`.
+    CheckUiBoundary,
     /// Rewrite `perf/baselines.json` as the median of the CI runs in `perf/samples/` (at least five
     /// per platform; see `perf/README.md`).
     RecordBaselines,
@@ -132,6 +137,7 @@ fn main() -> Result<()> {
             features,
             samples,
         } => trial::check(&workspace_root(), &package, &features, &samples),
+        Task::CheckUiBoundary => ui_boundary::check(&workspace_root()),
         Task::RecordBaselines => baselines::record(&workspace_root()),
         Task::CheckPrivacy { root } => privacy::check(&root.unwrap_or_else(workspace_root)),
         Task::PackageTrial { binary, out } => {
@@ -147,54 +153,56 @@ fn main() -> Result<()> {
             let out = out.map_or_else(|| root.join("target/trial"), absolute);
             package::run(&root, &binary, &out).map(|_| ())
         }
-        Task::Ci => {
-            run("cargo", &["fmt", "--all", "--check"], &[])?;
-            run(
-                "cargo",
-                &[
-                    "clippy",
-                    "--workspace",
-                    "--all-targets",
-                    "--all-features",
-                    "--",
-                    "-D",
-                    "warnings",
-                ],
-                &[],
-            )?;
-            // Same flags as the CI `test` job (`--no-fail-fast` shows every failure at once).
-            run(
-                "cargo",
-                &["test", "--workspace", "--all-features", "--no-fail-fast"],
-                &[],
-            )?;
-            // Same as the CI `docs` job: broken intra-doc links fail the build.
-            run(
-                "cargo",
-                &["doc", "--workspace", "--no-deps", "--all-features"],
-                &[("RUSTDOCFLAGS", "-D warnings")],
-            )?;
-            // Same as the CI `cargo-deny` job (licences, advisories, bans, sources).
-            if !Command::new("cargo")
-                .args(["deny", "--version"])
-                .output()
-                .is_ok_and(|o| o.status.success())
-            {
-                bail!(
-                    "cargo-deny is required by CI: install it with `cargo install cargo-deny --locked`"
-                );
-            }
-            run("cargo", &["deny", "--all-features", "check"], &[])?;
-            size::check(&workspace_root())?;
-            privacy::check(&workspace_root())?;
-            trial::check(
-                &workspace_root(),
-                "leoht-cli",
-                &["trial".to_owned()],
-                &["trial/samples".to_owned()],
-            )
-        }
+        Task::Ci => ci(),
     }
+}
+
+/// `cargo xtask ci`: the required CI checks, run locally.
+fn ci() -> Result<()> {
+    run("cargo", &["fmt", "--all", "--check"], &[])?;
+    run(
+        "cargo",
+        &[
+            "clippy",
+            "--workspace",
+            "--all-targets",
+            "--all-features",
+            "--",
+            "-D",
+            "warnings",
+        ],
+        &[],
+    )?;
+    // Same flags as the CI `test` job (`--no-fail-fast` shows every failure at once).
+    run(
+        "cargo",
+        &["test", "--workspace", "--all-features", "--no-fail-fast"],
+        &[],
+    )?;
+    // Same as the CI `docs` job: broken intra-doc links fail the build.
+    run(
+        "cargo",
+        &["doc", "--workspace", "--no-deps", "--all-features"],
+        &[("RUSTDOCFLAGS", "-D warnings")],
+    )?;
+    // Same as the CI `cargo-deny` job (licences, advisories, bans, sources).
+    if !Command::new("cargo")
+        .args(["deny", "--version"])
+        .output()
+        .is_ok_and(|o| o.status.success())
+    {
+        bail!("cargo-deny is required by CI: install it with `cargo install cargo-deny --locked`");
+    }
+    run("cargo", &["deny", "--all-features", "check"], &[])?;
+    size::check(&workspace_root())?;
+    privacy::check(&workspace_root())?;
+    ui_boundary::check(&workspace_root())?;
+    trial::check(
+        &workspace_root(),
+        "leoht-cli",
+        &["trial".to_owned()],
+        &["trial/samples".to_owned()],
+    )
 }
 
 /// `cargo xtask gen-library`.

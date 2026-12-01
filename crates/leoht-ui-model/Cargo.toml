@@ -1,0 +1,13 @@
+[package]
+name = "leoht-ui-model"
+description = "What any Leoht front end shows and does, as plain data and pure functions (no GUI toolkit; ADR-0010)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
