@@ -3,11 +3,15 @@
 //! and closes" without anyone watching. It needs a display and a graphics device, unlike `--smoke`.
 
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use eframe::egui;
 
 /// How many frames to draw before closing.
 const FRAMES_BEFORE_CLOSE: u32 = 30;
+
+/// The frame at which the window's own picture of itself is requested.
+const SCREENSHOT_FRAME: u32 = 10;
 
 /// What the window test saw.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -20,12 +24,18 @@ pub struct WindowReport {
 
 struct TestApp {
     frames: u32,
+    started: Instant,
+    hold: Duration,
     report: Arc<Mutex<WindowReport>>,
 }
 
 impl eframe::App for TestApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        crate::LeohtApp.draw(ui);
+        egui::CentralPanel::default().show(ui, |ui| {
+            ui.heading(crate::WINDOW_TITLE);
+            ui.label(crate::WELCOME_LINE);
+            crate::demo::colour_chart(ui);
+        });
         self.frames += 1;
         if self.frames == 1 {
             let adapter = frame.wgpu_render_state().map(|state| {
@@ -40,7 +50,12 @@ impl eframe::App for TestApp {
                 .unwrap_or_else(PoisonError::into_inner)
                 .adapter = adapter;
         }
-        if self.frames >= FRAMES_BEFORE_CLOSE {
+        if self.frames == SCREENSHOT_FRAME
+            && let Some(path) = std::env::var_os("LEOHT_UI_SCREENSHOT")
+        {
+            request_screenshot(ui.ctx(), path.into());
+        }
+        if self.frames >= FRAMES_BEFORE_CLOSE && self.started.elapsed() >= self.hold {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
         // Keep drawing without waiting for input, so the frames pass quickly.
@@ -52,11 +67,13 @@ impl eframe::App for TestApp {
     }
 }
 
-/// Opens the window, draws about thirty frames, closes it and returns what was seen.
+/// Opens the window, draws about thirty frames, keeps it open for at least `hold` (so a screenshot
+/// can be taken), closes it and returns what was seen. The window shows the skeleton and the
+/// colour chart.
 ///
 /// # Errors
 /// Returns the toolkit's error when the window or the graphics surface cannot be created.
-pub fn run_window_test() -> eframe::Result<WindowReport> {
+pub fn run_window_test(hold: Duration) -> eframe::Result<WindowReport> {
     let report = Arc::new(Mutex::new(WindowReport::default()));
     let app_report = Arc::clone(&report);
     eframe::run_native(
@@ -65,6 +82,8 @@ pub fn run_window_test() -> eframe::Result<WindowReport> {
         Box::new(move |_cc| {
             Ok(Box::new(TestApp {
                 frames: 0,
+                started: Instant::now(),
+                hold,
                 report: app_report,
             }))
         }),
@@ -74,4 +93,21 @@ pub fn run_window_test() -> eframe::Result<WindowReport> {
         .unwrap_or_else(PoisonError::into_inner)
         .clone();
     Ok(seen)
+}
+
+/// Asks the toolkit for the window's picture; the callback writes it to `path` as PNG.
+///
+/// This is the framebuffer as the app drew it, before the operating system's compositor and
+/// colour management; it shows whether text and swatches were drawn, not how a display shows them.
+fn request_screenshot(ctx: &egui::Context, path: std::path::PathBuf) {
+    let callback = egui::ScreenshotCallback::new(move |shot| {
+        let [w, h] = shot.size;
+        let rgba: Vec<u8> = shot.pixels.iter().flat_map(|c| c.to_array()).collect();
+        if let (Ok(w), Ok(h)) = (u32::try_from(w), u32::try_from(h))
+            && let Some(img) = image::RgbaImage::from_raw(w, h, rgba)
+        {
+            let _ = img.save(&path);
+        }
+    });
+    ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(callback));
 }

@@ -1,5 +1,6 @@
 //! `leoht-ui`: opens the Leoht window. With `--smoke` it runs one frame without a window and exits;
-//! with `--window-test` it opens the real window for about thirty frames and closes it.
+//! with `--window-test` it opens the real window for about thirty frames and closes it
+//! (`--hold-seconds N` keeps it open at least N seconds, for a screenshot).
 
 // A binary may print; the workspace print lints target library code.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
@@ -13,7 +14,12 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if std::env::args().any(|a| a == "--window-test") {
-        return match leoht_ui::run_window_test() {
+        let hold = std::env::args()
+            .skip_while(|a| a != "--hold-seconds")
+            .nth(1)
+            .and_then(|s| s.parse::<u64>().ok())
+            .unwrap_or(0);
+        return match leoht_ui::run_window_test(std::time::Duration::from_secs(hold)) {
             Ok(report) => {
                 let adapter = report.adapter.as_deref().unwrap_or("none (not wgpu)");
                 println!(
