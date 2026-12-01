@@ -13,7 +13,8 @@ Spec first, code second: a decision that shapes more than one crate gets an ADR 
 | [0006](0006-library-layout-and-scanning.md) | Library layout and scanning rules (Phase 1) | Accepted (2026-11-28) |
 | [0007](0007-watching-the-library.md) | Watching the library for changes (Phase 1) | Accepted (2026-11-29) |
 | [0008](0008-trial-build-packaging.md) | How early trials are built and packaged (Gt-LIB, Phase 1) | Accepted (2026-11-29) |
-| [0009](0009-thumbnail-decoding-memory.md) | Thumbnail decoding stays within a memory budget (Phase 1) | Proposed |
+| [0009](0009-thumbnail-decoding-memory.md) | Thumbnail decoding stays within a memory budget (Phase 1) | Proposed (code merged with PR #14; the ADR still awaits Keith's acceptance) |
+| [0010](0010-ui-architecture.md) | UI architecture for the viewer and grid (Phase 2) | Proposed |
 
 Statuses: **Proposed** → **Accepted** (Keith approves via PR; see `docs/process/phase-gates.md`)
 → optionally **Superseded by ADR-NNNN**. Never edit an Accepted ADR's decision; write a new one that supersedes it.

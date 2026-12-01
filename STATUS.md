@@ -10,6 +10,8 @@ _Last updated: 2026-12-01 by Leoht Master. Update this file in every PR that mov
 merged to `main` (2026-11-28, Keith's "do merge"): PR #4 scanner, metadata and catalog index (ADR-0006 accepted);
 PR #5 thumbnails, the CLI (`docs/cli.md`), the no-network test and the HEIC trial check; PR #6 volume tests and first
 FR-FND-07 baselines. File watching (FR-LIB-02) is merged (PR #8, ADR-0007 accepted 2026-11-29); the Gt-LIB trial (PR #9, ADR-0008 accepted 2026-11-29) is merged; its zip is published, for Keith only, as the GitHub pre-release `trial-gt-lib-1` (https://github.com/spacefilm900/leoht/releases/tag/trial-gt-lib-1) built from the merged `main`. Keith's feedback comes through the Leoht Master chat; signing and notarisation are required before anyone else tries it.
+**Phase 2 — viewer and grid UI: planning** (Keith approved starting the planning on 2026-12-01, t61u, after asking when he will see the UI). The plan proposes seven sub-phases and about 27 PRs, with a first trial on Keith's own photos (folder tree and thumbnail grid) after about ten, then a viewer trial and a keyboard-and-selection trial. Four decisions are waiting for Keith: early thin slice vs scalable engine first; HEIC photos in his trial; opening his real folder read-only; egui for the whole phase. Details: `docs/process/phase-2-plan.md`, `docs/adr/0010-ui-architecture.md`, `docs/process/phase-2-test-strategy.md`, `docs/process/trials/gt-brw.md`.
+
 G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes: `docs/process/narratives/phase-1-scanner-and-index.md`.
 
 ## Phases
@@ -17,7 +19,7 @@ G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes
 |-------|----------------------------|-------|
 | 0 | Repo structure, data model, ADRs, CI skeleton, test harness, quality standards | **Done** (PRs #1–#3 merged; G0a cleared 2026-11-28 as a working name) |
 | 1 | Scanner & index, JPEG/PNG/HEIC/RAW, EXIF, thumbnails, SQLite + watch, CLI demo, volume tests 1k–10k | **In progress** (part one merged: PRs #4–#6; folder watching #8 and the Gt-LIB trial build #9 merged; the trial is published for Keith only and passed) |
-| 2 | Viewer & grid UI (egui) | Not started |
+| 2 | Viewer & grid UI (egui) | **Planning** (2026-12-01): plan, ADR-0010 (Proposed), test strategy and trial plan are in a PR for Keith; no UI code yet. See `docs/process/phase-2-plan.md` |
 | 3 | Non-destructive edit engine | Not started |
 | 4 | Stars, captions, tags, albums, search | Not started |
 | 5 | Mac polish & packaging | Not started |
@@ -41,6 +43,7 @@ G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes
 | OQ-2 to OQ-6, SQ-3 (defaults in the spec) | **Default applied, may revisit** (Keith did not object 2026-11-27); G-import gate stands |
 | OQ-1: Picasa metadata import | **Decided by Keith 2026-11-27:** read-only importer, Phase 6 or later, gated on a legal review (gate G-import) |
 | Early feature trials (Gt): each feature group ships as a rough trial Keith tries on his Apple Silicon Mac before polish; every trial must be very easy to run (`docs/process/phase-gates.md`) | **Adopted 2026-11-27** at Keith's request. First trial, Gt-LIB (command-line library engine, `docs/process/trials/gt-lib.md`, ADR-0008 accepted 2026-11-29): **published 2026-11-30 as a GitHub pre-release for Keith only**. Unsigned, with the one-line `xattr` workaround, which Keith accepted for his own trial; **Apple Developer ID signing and notarisation are required before anyone else tries a trial**. Keith gives his feedback in the Leoht Master chat (T7 satisfied that way for this trial); Master logs it on the trial issue [#10](https://github.com/spacefilm900/leoht/issues/10). **Keith's verdict, 2026-11-30: PASS** (all checks passed on his Mac, macOS 26.5.2; logged on [#10](https://github.com/spacefilm900/leoht/issues/10#issuecomment-7293977923)). Small friction fixes (use `./try.sh`, drag a folder in, README wording) are in the text for the next trial build |
+| ADR-0010 (UI architecture) and the Phase 2 plan, gate Gx-arch | **Open:** proposed 2026-12-01 in a PR; needs Keith's approval and his answers to the four Phase 2 decisions |
 | Focused-core quality bar (Core Principle 6): define measurable bars for organise, view, crop and adjust before widening scope | Open (define during Phase 1–3 planning) |
 | Choose and set up a CLA (and CLA bot); until then outside PRs are not merged (ADR-0005) | Open |
 | IP-lawyer review before any commercial release: HEVC patents, RAW licences, trademark, CLA wording, paid-edition structure (ADR-0005) | Open (not needed for development) |
