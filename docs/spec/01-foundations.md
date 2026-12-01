@@ -140,3 +140,16 @@ GPS). Trials still ship only generated images (`cargo xtask gen-library`, `leoht
   free-text comment or maker-note fields, or an embedded preview that carries metadata, or if a sample has no provenance entry.
 - **Judge** (before the first commit of Keith's photos): Keith confirms he has the right to publish each photo and that no
   identifiable person who has not agreed appears in it (recommended; the repository is public and MIT-licensed).
+
+### FR-FND-15 Easy to understand and use
+*Phase 2 · Foundation · Traces: Keith's decision of 2026-12-01 (t74u), Core Principle 4 (simplicity), MOD-04*
+Leoht's screens are easy to understand and use, by someone opening it for the first time and **without reading documentation**. In practice:
+* **Plain wording:** every visible word is everyday language; no internal terms (catalog, hash, sidecar, cache, index, thumbnail pipeline) appear in the UI unless the user needs the idea, and then it is explained in place.
+* **Discoverable actions:** every action can be found on screen (menu, toolbar, context menu or a visible control), not only by a hidden key; each shortcut is shown next to the thing it does.
+* **Sensible defaults:** the app is usable with no settings changed, and the first screen offers one obvious thing to do.
+* **No dead ends:** every screen, empty state and error has a way forward and a way back (Escape, Back or a named button); an empty folder says what to do.
+* **Clear errors:** every error says what happened, in plain words, and what to do next; none shows a code, a path-only message or a blank tile (FR-BRW-10).
+* **Works the first time:** a first-time user completes the basic tasks (open a folder, find a photo, open it, move to the next, get back) without help.
+- **Auto** (`unit`, `ui`): the string table is the only source of user-visible text (FR-FND-12) and a lint over it fails on a listed internal term or a label longer than a stated length; the error table in the model has, for every error kind, a title, a plain explanation and a next step (non-empty, tested); every empty and error state offers at least one action; every action in the action table has a visible route and appears in the shortcut sheet; a default-state test shows the first screen has exactly one primary action.
+- **Review** (`usability`): the periodic usability review in [`docs/process/usability-review.md`](../process/usability-review.md), done by Leoht Master or another AI agent before each trial hand-off and at each phase exit, walks the task flows with a heuristics checklist and logs findings with a severity. **Pass rule:** no open *blocker* or *major* finding at trial hand-off or phase exit unless Keith has accepted it on the trial issue. An AI review is a stand-in for real first-time users, not a replacement (see the process file for its limits).
+- **Judge** (each trial, Gt-BRW first): Keith, trying the build, answers "could you tell what to do at each step without help?" (yes, mostly, no) and notes any hesitation; "mostly" or "no" opens a finding. **Pass:** "yes" or "mostly" on every task of the checklist.

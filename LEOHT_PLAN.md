@@ -22,7 +22,8 @@
 - **Core language**: Rust (performance, safety, excellent cross-platform story, strong AI agent familiarity with the language). Strict adherence to Rust idioms, `rustfmt`, and `clippy`.
 - **UI**:
   - Phase 1–2: egui (immediate mode, pure Rust, fast to prototype — used by projects like Picco).
-  - Later / production polish: Tauri (Rust backend + modern web frontend) for richer UI while keeping small footprint, or native SwiftUI on Mac with shared Rust core via FFI.
+  - **Decided 2026-12-01 (Keith):** egui is the **first** UI, chosen for speed to a working viewer and for Windows, **not** for native feel; the Mac version should ultimately feel Mac-native, so a **native Swift UI on the same Rust engine** follows as Phase 5b (below), as a deliberate test of the engine and UI separation. Rust stays the permanent engine.
+  - Later / production polish (superseded for the Mac by the decision above; kept for other platforms): Tauri (Rust backend + modern web frontend) for richer UI while keeping small footprint, or native SwiftUI on Mac with shared Rust core via FFI.
 - **Image processing**: `image` crate, `vips` bindings or pure-Rust where possible, `rawloader` / `libraw` for RAW. GPU acceleration later (wgpu).
 - **Indexing / metadata**: SQLite (via `rusqlite` or `sqlx`). Sidecar files (`.leoht.json` or XMP-compatible) for edit recipes so folders remain portable.
 - **Face / AI features**: On-device models (e.g., via `tract` or ONNX, or Apple Vision on Mac). Optional.
@@ -68,6 +69,27 @@ Priority order and support level for the initial scanner + thumbnail + index. Ra
 - Thumbnail grid, lightbox viewer.
 - Simple navigation.
 - UI tests and performance checks on large grids.
+- **Easy to understand and use** (FR-FND-15, added 2026-12-01 at Keith's request): plain wording, discoverable actions, sensible defaults, no dead ends, clear errors, usable by a first-time user without documentation, checked by a periodic usability review ([`docs/process/usability-review.md`](docs/process/usability-review.md)).
+
+#### Phase 2 sub-phases and acceptance criteria (accepted by Keith, 2026-12-01)
+
+*Added by the Phase 2 planning PR; the four bullets above are Keith's original text and are unchanged (the fifth, on ease of use, was added at his request on 2026-12-01 together with his decisions t70u to t74u: egui first and a native Swift UI later, a CI boundary check, and a periodic usability review). Detail, sizing, risks and the decisions Keith must make: [`docs/process/phase-2-plan.md`](docs/process/phase-2-plan.md). UI architecture: [ADR-0010](docs/adr/0010-ui-architecture.md) (Proposed). Test strategy: [`docs/process/phase-2-test-strategy.md`](docs/process/phase-2-test-strategy.md). Trials: [`docs/process/trials/gt-brw.md`](docs/process/trials/gt-brw.md).*
+
+The first deliverable is an **early trial slice on Keith's own photos**, reached as soon as it honestly can be (about eleven PRs), and then built up in two more trials: a viewer, then keyboard and selection. Each trial follows T1 to T10 and ADR-0008: unsigned build plus the one-line `xattr` step, for Keith only, macOS 15 or later on Apple Silicon, originals never written. All UI work is clean-room (`CLEAN_ROOM.md`): behaviour comes from the requirements in `docs/spec/`, never from Picasa screenshots or assets.
+
+| Sub-phase | Delivers | Closes (FR) | Evidence | PRs |
+|---|---|---|---|---|
+| **2.0 Spikes** | `leoht-ui` builds with egui/eframe; dependencies pass `cargo-deny`, the offline check and the size check; colour on a wide-gamut screen compared with Preview; accessibility (VoiceOver) report; headless snapshot test is deterministic on the CI Mac | FR-FND-06 (spike), -08, -11 | A written spike report per question, each ending "go", "go with changes" or "stop" | 2 |
+| **2.1 Thin engine** | **`cargo xtask check-ui-boundary` (no GUI crate in `leoht-ui-model` or any engine crate)**, `leoht-ui-model` (pure view logic, string, error and action tables), a background backend with one thread per kind of work, an on-demand thumbnail service, the folder tree from the catalog | FR-FND-12 (strings module), FR-FND-15 (tables and lints) | Unit and integration tests, boundary-check tests; no UI yet | 4 |
+| **2.2 Slice A: Gt-BRW-1, folder tree and thumbnail grid** | The app window: choose a folder, folder tree, virtualised thumbnail grid with size slider, placeholders for damaged and unsupported files, Reveal in Finder, `.app` trial build | FR-BRW-01, -02, -08, -10; FR-FND-01, -08, -12, -15 checked | Trial Gt-BRW-1 on Keith's own photos; **usability review before hand-off**; hash check on the samples; UI logic tests; grid frame-preparation counts | 5 |
+| **2.3 Scalable engine** | Windowed catalog queries and read-only connections, live folder-tree updates from the watcher, sparse page cache in the grid, 1k/10k/100k harness | FR-LIB-09 (UI side), FR-BRW-01 (live), FR-FND-07 (grid rows) | Property tests (windowed equals full list); watcher-to-tree test within 5 s; perf checks | 4 |
+| **2.4 Slice B: Gt-BRW-2, lightbox viewer** | Lightbox with next/previous, fit and 100% zoom, full-screen, preloading, properties panel, colour management | FR-BRW-04, -05, -06, -09 | Trial Gt-BRW-2; **usability review before hand-off**; cold-open and preloaded-next budgets; colour reference tests | 5 |
+| **2.5 Slice C: Gt-BRW-3, keyboard, selection, state** | Selection with Mac conventions, shortcut sheet from one table, keyboard-only flows, remembered state, light and dark appearance | FR-BRW-03, -07, -11; FR-FND-05 | Trial Gt-BRW-3; **usability review before hand-off**; scripted key sequences; restart test | 5 |
+| **2.6 Polish and exit** | Accessibility pass, 1x and 2x snapshots, edge cases, performance at 1k and 10k (and a 100k run), Gx-ux review, exit report | FR-FND-06, -07, -15; FR-BRW-all re-checked | Quality report and narrative (FR-FND-13); **exit usability review**; Keith's verdict on each trial; Gx-ux and Gn | 5 |
+
+**Phase 2 exit** (in addition to the checklist in `docs/process/phase-gates.md`): every `Judge` check in FR-BRW-01 to -09 answered at least "OK" by Keith on his Mac, no blocker open, **FR-FND-15 met (the exit usability review has no open blocker or major finding unless Keith accepted it)**, the FR-FND-07 rows that exist at this phase (grid frame preparation, jump, warm start, lightbox, memory) within budget on the CI Mac at 1k and 10k, and the 100k run reported against the starting-point targets. Budgets are recalibrated from the measured baselines in the exit report, never edited silently.
+
+Size: **about 30 PRs** (range 26 to 36; first trial after about 11), up from about 27 in the first version of the plan, the increase being one usability review-and-fixes PR per slice.
 
 ### Phase 3: Non-Destructive Edit Engine
 - Define edit recipe format (crop, rotate, straighten, exposure, contrast, saturation, red-eye, etc.).
@@ -88,6 +110,13 @@ Priority order and support level for the initial scanner + thumbnail + index. Ra
 - Notarization path.
 - Preferences, keyboard shortcuts.
 - Full CI builds and packaging on macOS.
+
+### Phase 5b: Native Mac UI in Swift (added 2026-12-01, timing open)
+- A native Mac UI (SwiftUI with AppKit where needed) on the **same Rust engine**, as a deliberate test of the engine and UI separation and a case-study milestone. egui stays the cross-platform UI.
+- **Success measure:** the second UI needs **no engine changes**, or every leak is found, fixed in a separate reviewed PR and documented. Engine-crate changes in this phase are listed in its exit report.
+- Rust-to-Swift boundary: a C ABI (with generated headers) or a UniFFI-style layer over `leoht-ui-model` and the engine. **Open choice**, decided in this phase's ADR; a scoped `unsafe` exception for the glue crate would need Keith's approval then. See ADR-0010 section 11.
+- Starts from the `mac-native` findings logged in the Phase 2 trials and the Mac-convention checklist (FR-MAC-01); covers FR-MAC-09. Subject to the same trial rules, usability review ([`docs/process/usability-review.md`](docs/process/usability-review.md)) and exit checklist as every phase.
+- Sizing is left to the phase's entry. Default position: after Gf; Keith may pull it forward. Phase 5 above keeps the packaging, notarisation and preferences items that apply to both UIs.
 
 ### Phase 6+: Cross-platform, advanced features
 - Linux / Windows builds via GitHub Actions.
@@ -157,8 +186,11 @@ The whole resolved tree (178 packages, including transitive ones) passes `cargo 
 
 | Library (version) | Role | Phase | Licence (source) | Commercial notes | Status |
 |---|---|---|---|---|---|
-| egui / eframe 0.37.0 | immediate-mode UI (`leoht-ui`) | 2 | MIT OR Apache-2.0 [C][R] | Fine. | planned |
+| egui / eframe 0.37.0 | immediate-mode UI (`leoht-ui`) | 2 | MIT OR Apache-2.0 [C][R] | Fine. eframe 0.37 needs Rust 1.95, above the workspace MSRV of 1.91 (ADR-0010). | planned |
 | wgpu 30.0.2 | GPU acceleration | later | MIT OR Apache-2.0 [C] | Fine. | planned |
+| egui_kittest 0.37.0 | headless UI tests and snapshot tests (dev only) | 2 | MIT OR Apache-2.0 [C] | Fine; test-only. | planned |
+| rfd 0.18.0 | native "choose a folder" dialog | 2 | MIT [C] | Fine. Needs Rust 1.92 or newer. | candidate |
+| moxcms 0.9.2 | pure-Rust colour conversion from a photo's profile to sRGB | 2 (spike) | BSD-3-Clause OR Apache-2.0 [C] | Fine if the spike picks it; `lcms2` (MIT) wraps a C library and is the fallback. Unverified in use. | candidate |
 | tract (`tract-onnx`) 0.23.10 | pure-Rust ONNX inference for faces/objects | 6+ | MIT OR Apache-2.0 [C] | Fine. Model files carry their own licences: review each before shipping. | planned |
 | ONNX Runtime (C++ library) | alternative ML runtime | 6+ | MIT [W: PyPI and a cached copy of the repo page] | Fine if confirmed. The official GitHub repo page returned 404 on 2026-11-27 (a news item reports it vanished), so confirm the licence from a release archive before use. Unverified from the official repo today. | candidate |
 | ort 2.0.0-rc.15 | Rust bindings to ONNX Runtime | 6+ | MIT OR Apache-2.0 [C] | Pre-release only (no stable 2.x yet); needs the ONNX Runtime binaries. | candidate |
@@ -196,3 +228,5 @@ The whole resolved tree (178 packages, including transitive ones) passes `cargo 
 - 2026-12-01: Appendix A.1 gains `jpeg-decoder` (thumbnail memory fix, ADR-0009). Keith's plan text above is otherwise unchanged.
 - 2026-12-01: FR-LIB-10 (truncated JPEGs are damaged) closed in code and tests; plan text unchanged. The limit (detected at thumbnail time, not at scan time) is recorded in `STATUS.md`.
 - 2026-12-01: Volume performance baselines re-recorded as medians of seven CI runs per platform with a documented method (`perf/README.md`); the performance targets in the plan are unchanged and Volume stays advisory.
+- 2026-12-01: Phase 2 sub-phases and acceptance criteria added under "Phase 2" (accepted by Keith the same day), with ADR-0010 (Accepted). Keith's four Phase 2 bullets are unchanged. Appendix A.2 gains `egui_kittest` and the UI candidates checked that day.
+- 2026-12-01 (revision): Keith's decisions t70u to t74u applied to the Phase 2 plan: egui first and a native Swift UI as Phase 5b (FR-MAC-09), `check-ui-boundary` from 2.1, new FR-FND-15 (easy to understand and use) with a periodic usability review process; Phase 2 resized to about 30 PRs. Stack bullet on the UI updated.

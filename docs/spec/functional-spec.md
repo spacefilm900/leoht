@@ -33,7 +33,7 @@ needs) or **Widening** (anything beyond the core, which starts only after gate G
 (the inventory rows, plan items or ADRs it comes from) and its acceptance checks.
 
 **Phase.** The numbering in [`LEOHT_PLAN.md`](../../LEOHT_PLAN.md): 0 foundation, 1 scanner and index, 2 viewer and grid,
-3 edit engine, 4 organisation, 5 Mac polish and packaging, 6+ later. One requirement has one phase; where the inventory
+3 edit engine, 4 organisation, 5 Mac polish and packaging (with 5b, a native Swift UI, as a named later step), 6+ later. One requirement has one phase; where the inventory
 splits a feature across phases it becomes two requirements.
 
 **Priority.** Core, Foundation or Widening, as above. Keith may rebalance them (SQ-3; defaults applied, may revisit).
@@ -49,6 +49,7 @@ judgement check, run by Keith in the named trial.
 | `perf`, `volume` | `criterion` benchmarks against budgets; deterministic synthetic libraries of 1k, 10k and (from Phase 6) 100k photos |
 | `ui` | UI tests that drive key and pointer sequences (for example with `egui_kittest`) |
 | `judge` | Human judgement in a Gt trial; never a CI check |
+| `usability` | Usability review by Leoht Master or another AI agent (heuristics and task flows, findings logged with a severity); a stand-in for first-time users, never a CI check ([`usability-review.md`](../process/usability-review.md)) |
 
 **Where the evidence lives.** CI results are on the PR; trial verdicts are on the trial issue
 (`.github/ISSUE_TEMPLATE/trial.md`), which also holds the readiness record that proves the trial met T1 to T10.
@@ -85,7 +86,7 @@ feedback, a first result within 5 minutes, easy removal, feature-flagged where a
 <!-- groups:start -->
 | Group | Name | Trial | Phase | Reqs | Core | Foundation | Widening | File |
 |---|---|---|---|---:|---:|---:|---:|---|
-| FR-FND | Foundations and guarantees | Checked in every trial (no trial of its own) | 1, 2, 3 | 14 | 0 | 14 | 0 | [01-foundations.md](01-foundations.md) |
+| FR-FND | Foundations and guarantees | Checked in every trial (no trial of its own) | 1, 2, 3 | 15 | 0 | 15 | 0 | [01-foundations.md](01-foundations.md) |
 | FR-LIB | Library, scan and index | Gt-LIB (CLI, at Phase 1 exit) | 1 | 10 | 0 | 10 | 0 | [02-library-and-viewing.md](02-library-and-viewing.md) |
 | FR-BRW | Browse and view | Gt-BRW (**proposed first trial**) | 2 | 11 | 10 | 1 | 0 | [02-library-and-viewing.md](02-library-and-viewing.md) |
 | FR-ENG | Edit engine, save and export | Gt-CRP (ships with crop; FR-ENG-10 excluded until after Gf) | 3 | 11 | 7 | 3 | 1 | [03-editing.md](03-editing.md) |
@@ -94,9 +95,9 @@ feedback, a first result within 5 minutes, easy removal, feature-flagged where a
 | FR-RAT | Rate, cull, caption and tag | Gt-RAT (FR-RAT-07 excluded until after Gf) | 4, 6 | 8 | 5 | 2 | 1 | [04-organisation.md](04-organisation.md) |
 | FR-ALB | Albums, timeline and search | Gt-ALB | 4 | 7 | 6 | 1 | 0 | [04-organisation.md](04-organisation.md) |
 | FR-FIL | Files, folders, duplicates and stacks | Gt-FIL | 4 | 8 | 6 | 2 | 0 | [04-organisation.md](04-organisation.md) |
-| FR-MAC | Mac polish and sharing | Gt-MAC | 5 | 8 | 3 | 2 | 3 | [05-mac-polish-and-later.md](05-mac-polish-and-later.md) |
+| FR-MAC | Mac polish and sharing | Gt-MAC | 5 (5b) | 9 | 3 | 2 | 4 | [05-mac-polish-and-later.md](05-mac-polish-and-later.md) |
 | FR-LAT | Later phases (outline) | One trial per later group at phase entry | 6 | 14 | 0 | 2 | 12 | [05-mac-polish-and-later.md](05-mac-polish-and-later.md) |
-| **Total** | | | | **107** | **52** | **38** | **17** | |
+| **Total** | | | | **109** | **52** | **39** | **18** | |
 <!-- groups:end -->
 
 ### Requirements per phase
@@ -104,7 +105,7 @@ feedback, a first result within 5 minutes, easy removal, feature-flagged where a
 <!-- phases:start -->
 | Group | Phase 1 | Phase 2 | Phase 3 | Phase 4 | Phase 5 | Phase 6 | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| FR-FND | 9 | 3 | 2 |  |  |  | 14 |
+| FR-FND | 9 | 4 | 2 |  |  |  | 15 |
 | FR-LIB | 10 |  |  |  |  |  | 10 |
 | FR-BRW |  | 11 |  |  |  |  | 11 |
 | FR-ENG |  |  | 11 |  |  |  | 11 |
@@ -113,9 +114,9 @@ feedback, a first result within 5 minutes, easy removal, feature-flagged where a
 | FR-RAT |  |  |  | 7 |  | 1 | 8 |
 | FR-ALB |  |  |  | 7 |  |  | 7 |
 | FR-FIL |  |  |  | 8 |  |  | 8 |
-| FR-MAC |  |  |  |  | 8 |  | 8 |
+| FR-MAC |  |  |  |  | 9 |  | 9 |
 | FR-LAT |  |  |  |  |  | 14 | 14 |
-| **Total** | **19** | **14** | **29** | **22** | **8** | **15** | **107** |
+| **Total** | **19** | **15** | **29** | **22** | **9** | **15** | **109** |
 <!-- phases:end -->
 
 ### Proposed first trial: Gt-BRW (browse and view)
