@@ -68,6 +68,7 @@ pub fn derive(root: &Path) -> Result<Value> {
                 samples.len()
             );
         }
+        check_same_shape(&platform, &samples)?;
         let (medians, ranges) = summarise(&samples);
         platforms.insert(platform.clone(), medians);
         spread.insert(platform.clone(), ranges);
@@ -87,6 +88,31 @@ pub fn derive(root: &Path) -> Result<Value> {
         "spread": spread,
         "source": source,
     }))
+}
+
+/// Every sample must report the same library sizes and metrics as the first: a run that
+/// leaves one out would silently turn a five-run median into a four-run one.
+fn check_same_shape(platform: &str, samples: &[Sample]) -> Result<()> {
+    let shape = |s: &Sample| -> Vec<(String, Vec<String>)> {
+        s.by_size
+            .iter()
+            .map(|(size, m)| (size.clone(), m.keys().cloned().collect()))
+            .collect()
+    };
+    let first = shape(&samples[0]);
+    if first.is_empty() {
+        bail!("{platform}: {} has no metrics", samples[0].run);
+    }
+    for sample in &samples[1..] {
+        if shape(sample) != first {
+            bail!(
+                "{platform}: {} does not report the same sizes and metrics as {}",
+                sample.run,
+                samples[0].run
+            );
+        }
+    }
+    Ok(())
 }
 
 fn read_samples(dir: &Path) -> Result<Vec<Sample>> {
@@ -207,6 +233,33 @@ mod tests {
         }
         let err = derive(root).unwrap_err().to_string();
         assert!(err.contains("at least 5"), "{err}");
+    }
+
+    #[test]
+    fn a_sample_that_leaves_a_metric_out_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir_all(root.join("perf/samples/test-os")).unwrap();
+        fs::write(
+            root.join("perf/baselines.json"),
+            r#"{"rule":"r","method":"m","source":{}}"#,
+        )
+        .unwrap();
+        for i in 0..5 {
+            // The last run forgot the cold scan.
+            let metrics = if i == 4 {
+                r#"{"warm_start":1.0}"#
+            } else {
+                r#"{"cold_scan":1.0,"warm_start":1.0}"#
+            };
+            let sample = format!(r#"{{"run":"run-{i}","metrics_ms":{{"1000":{metrics}}}}}"#);
+            fs::write(root.join(format!("perf/samples/test-os/{i}.json")), sample).unwrap();
+        }
+        let err = derive(root).unwrap_err().to_string();
+        assert!(
+            err.contains("run-4") && err.contains("same sizes and metrics"),
+            "{err}"
+        );
     }
 
     /// The committed baselines are exactly what the committed samples give. Add a run to

@@ -42,7 +42,7 @@
       }
     }
   },
-  "rule": "FR-FND-07: a metric more than 25% slower than its baseline fails the volume check, unless the difference is under 100 ms (noise floor). Baselines are recorded from CI runs of volume.yml; changing them is a reviewed PR that links the run.",
+  "rule": "FR-FND-07: a metric fails the volume check when it is more than 25% slower than its baseline, unless the difference is under 100 ms (noise floor), unless it is no slower than the slowest of the runs the baseline was taken from ('spread'; when a baseline has no spread, that last exception does not apply). Baselines are recorded from CI runs of volume.yml; changing them is a reviewed PR that links the runs.",
   "source": {
     "note": "GitHub-hosted runners (macos-15: aarch64, 3 CPUs; ubuntu-latest: x86_64, 4 CPUs). Synthetic library: 640x480 JPEGs, much smaller than real camera files. Runs are from commits dfd8c19 to 5f28e0e; thumbnails are measured with the full zune decode, before the reduced decode of PR #14, so the thumbnails baseline is expected to be re-recorded after that PR merges.",
     "recorded": "2026-12-01",
