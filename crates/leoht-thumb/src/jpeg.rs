@@ -69,8 +69,8 @@ pub(crate) struct Reduced {
 /// `budget` while it works. Streams the file: unlike the `image` crate's JPEG
 /// decoder, it never holds the whole file in memory.
 ///
-/// Returns `Ok(None)` for JPEGs this decoder does not handle, so the caller can
-/// fall back to a full decode.
+/// Returns `Ok(None)` for JPEGs this decoder does not handle, and for pictures too
+/// small to reduce, so the caller can fall back to a full decode.
 ///
 /// # Errors
 /// The file cannot be read, or the JPEG is damaged or cut short. This decoder is
@@ -94,6 +94,12 @@ pub(crate) fn decode_reduced(
     }
     let want = u16::try_from(target_edge.saturating_mul(HEADROOM)).unwrap_or(u16::MAX);
     let (width, height) = decoder.scale(want, want).map_err(decoding_error)?;
+    if (width, height) == (info.width, info.height) {
+        // Nothing to reduce: a small picture. The `image` crate's decoder is faster at a
+        // full-size decode (measured: this decoder was about 19% slower on 640x480
+        // files), and a small file costs little memory either way, so leave it to that.
+        return Ok(None);
+    }
 
     let progressive = info.coding_process == CodingProcess::DctProgressive;
     let bytes = estimate((info.width, info.height), (width, height), progressive);

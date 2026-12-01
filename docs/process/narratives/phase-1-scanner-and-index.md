@@ -150,6 +150,10 @@ scriptable CLI, and 1k/10k volume baselines (`docs/spec/01-foundations.md`, `doc
   instead of piling up. Orientation is read from the EXIF data the decoder returns and applied to the finished thumbnail.
 * Result on the same photos: peak 797 MB to 57 MB, and faster (1.19 s to 0.75 s), see "Numbers". Libraries of progressive JPEGs or big
   PNGs are slower (the budget runs two or three decodes at once, not eight): reported, not hidden.
+* **Found by the Volume workflow, fixed:** the first version reduced every JPEG, including the 640x480 files of the Volume library, which
+  it could not shrink. `jpeg-decoder` is slower than the `image` crate's decoder at a full-size decode (3000 such files: 2.28 s to 2.73 s,
+  +19%; macOS CI 10k thumbnails 28 s to 41 s, which failed the advisory check). A picture that cannot be reduced now goes to the old
+  decoder (back to 2.30 s). Last re-measure on Keith's originals, 5 runs each: peak 808 to 58 MB (medians), wall 1.11 s to 0.63 s.
 * `tests/thumb_memory.rs` reads the process's peak RSS (Linux) around six 12 MP JPEGs and six big PNGs; with the reduced decode and the
   budget switched off it fails (JPEG phase +220 MB against a 110 MB limit), so it does guard the change. The `Full-size` workflow now fails
   above 500 MB on macOS as well.
