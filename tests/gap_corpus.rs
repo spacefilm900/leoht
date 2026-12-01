@@ -218,26 +218,6 @@ fn zero_byte_files_are_damaged_with_a_reason() {
     }
 }
 
-/// KNOWN GAP (found with the real photos, 2026-11-30): the JPEG decoder fills in what a
-/// cut-off file is missing, so a JPEG truncated inside its picture data (even at 5% of its
-/// length) passes the scan, makes a thumbnail whose lower part is plain grey, and is never
-/// marked damaged. FR-LIB-10 wants it reported. Run with `--ignored` to see it fail; the fix
-/// (for example "no end-of-image marker, or the decoder reported missing data, means
-/// damaged") belongs to a Phase 1 follow-up, not to this fixtures change.
-#[test]
-#[ignore = "known gap, FR-LIB-10: a JPEG cut inside its picture data is not detected as damaged"]
-fn a_jpeg_cut_inside_the_picture_data_is_reported_as_damaged() {
-    let mut s = scanned();
-    s.library
-        .make_thumbnails(ThumbOptions::default(), |_| {})
-        .unwrap();
-    let rel = "damaged/cut-inside-picture.jpg";
-    assert!(
-        photo(&s, rel).damage.is_some(),
-        "{rel} was cut off and still counts as a good photo"
-    );
-}
-
 #[test]
 fn capture_date_edge_cases() {
     let mut sc = scanned();

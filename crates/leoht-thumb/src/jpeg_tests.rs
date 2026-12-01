@@ -1,9 +1,12 @@
 //! Reduced JPEG decoding, and what happens to JPEGs that are cut short (FR-LIB-10).
 
+use std::io::Cursor;
+
 use camino::Utf8PathBuf;
 use image::{ExtendedColorType, ImageEncoder, Rgb, RgbImage, codecs::jpeg::JpegEncoder};
 
 use super::*;
+use crate::thumbnail_within;
 
 /// A baseline JPEG of a coloured pattern, big enough to span many entropy-coded blocks.
 fn jpeg(width: u32, height: u32) -> Vec<u8> {
@@ -26,6 +29,15 @@ fn write(dir: &tempfile::TempDir, name: &str, bytes: &[u8]) -> Utf8PathBuf {
 
 fn budget() -> MemoryBudget {
     MemoryBudget::new(1 << 30)
+}
+
+/// Positions worth cutting a JPEG at: nothing, inside the headers, around the start of
+/// the picture data, through the middle of it, and the last few bytes.
+fn cut_points(len: usize) -> Vec<usize> {
+    let mut points = vec![0, 1, 2, 3, 20, 150, 400];
+    points.extend([len / 10, len / 4, len / 2, len * 9 / 10, len - 100]);
+    points.extend([len - 10, len - 3, len - 2, len - 1]);
+    points
 }
 
 #[test]
@@ -89,4 +101,94 @@ fn a_header_that_asks_for_gigabytes_is_refused_not_attempted() {
     let path = write(&dir, "huge.jpg", &bytes);
     let err = decode_reduced(&path, 256, &budget()).unwrap_err();
     assert!(matches!(err, ImageError::Limits(_)), "{err}");
+}
+
+#[test]
+fn a_jpeg_cut_off_anywhere_is_an_error_with_a_clear_reason() {
+    let full = jpeg(300, 200);
+    let dir = tempfile::tempdir().unwrap();
+    for cut in cut_points(full.len()) {
+        let path = write(&dir, "cut.jpg", &full[..cut]);
+        let err = decode_reduced(&path, 64, &budget()).expect_err(&format!("cut at {cut}"));
+        // Cut inside the headers the decoder says the data ends early; the rest is "truncated".
+        assert!(
+            err.to_string().contains("truncated"),
+            "cut at {cut} of {}: {err}",
+            full.len()
+        );
+        let thumb = thumbnail_within(&path, 64, &budget());
+        assert!(
+            matches!(thumb, Err(crate::ThumbError::Decode { .. })),
+            "thumbnail of a file cut at {cut} must fail"
+        );
+    }
+    // Control: the whole file is fine.
+    let path = write(&dir, "whole.jpg", &full);
+    assert!(decode_reduced(&path, 64, &budget()).unwrap().is_some());
+}
+
+#[test]
+fn the_completeness_check_agrees_at_every_cut_point() {
+    let full = jpeg(300, 200);
+    for cut in cut_points(full.len()) {
+        assert!(
+            !is_complete(Cursor::new(&full[..cut])).unwrap(),
+            "cut at {cut} of {} looked complete",
+            full.len()
+        );
+    }
+    assert!(is_complete(Cursor::new(&full)).unwrap());
+}
+
+#[test]
+fn bytes_after_the_end_marker_do_not_matter() {
+    let mut with_trailer = jpeg(120, 90);
+    // A motion-photo style trailer, including bytes that look like markers.
+    with_trailer.extend((0..5000u32).flat_map(|i| [0xFF, u8::try_from(i % 256).unwrap()]));
+    assert!(is_complete(Cursor::new(&with_trailer)).unwrap());
+    let mut padded = jpeg(120, 90);
+    padded.extend([0u8; 64]);
+    assert!(is_complete(Cursor::new(&padded)).unwrap());
+}
+
+#[test]
+fn things_that_are_not_a_whole_jpeg_are_not_complete() {
+    assert!(!is_complete(Cursor::new(b"")).unwrap());
+    assert!(!is_complete(Cursor::new(b"GIF89a")).unwrap());
+    assert!(
+        !is_complete(Cursor::new([0xFF, 0xD8])).unwrap(),
+        "SOI alone"
+    );
+    assert!(
+        !is_complete(Cursor::new([0xFF, 0xD8, 0xFF, 0xD9])).unwrap(),
+        "an end marker with no picture before it"
+    );
+}
+
+#[test]
+fn escaped_bytes_and_restart_markers_inside_picture_data_are_not_the_end() {
+    // SOI, a tiny SOS header (length 4, two payload bytes), data holding FF 00 and FF D3,
+    // then EOI: complete. The same without the EOI is cut off.
+    let head = [0xFF, 0xD8, 0xFF, 0xDA, 0x00, 0x04, 0x01, 0x02];
+    let data = [0x12, 0xFF, 0x00, 0x34, 0xFF, 0xD3, 0x56];
+    let mut whole = head.to_vec();
+    whole.extend(data);
+    let mut cut = whole.clone();
+    whole.extend([0xFF, 0xD9]);
+    assert!(is_complete(Cursor::new(&whole)).unwrap());
+    cut.push(0xFF);
+    assert!(!is_complete(Cursor::new(&cut)).unwrap());
+}
+
+#[test]
+fn a_cut_jpeg_sent_to_the_full_decoder_is_still_caught() {
+    // Arithmetic-coded frames go to the lenient full decoder; the completeness check runs first.
+    let full = jpeg(300, 200);
+    let mut bytes = full[..full.len() / 2].to_vec();
+    let sof = bytes.windows(2).position(|w| w == [0xFF, 0xC0]).unwrap();
+    bytes[sof + 1] = 0xC9;
+    let dir = tempfile::tempdir().unwrap();
+    let path = write(&dir, "cut-arith.jpg", &bytes);
+    let err = thumbnail_within(&path, 64, &budget()).unwrap_err();
+    assert!(err.to_string().contains("truncated"), "{err}");
 }

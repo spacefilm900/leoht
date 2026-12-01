@@ -12,7 +12,7 @@
 //! falls back to a full decode.
 
 use std::fs::File;
-use std::io::BufReader;
+use std::io::{BufRead, BufReader, ErrorKind, Read};
 
 use camino::Utf8Path;
 use image::error::{DecodingError, ImageFormatHint};
@@ -121,15 +121,113 @@ fn exif_orientation(data: &[u8]) -> Option<Orientation> {
     Orientation::from_exif(u8::try_from(value).ok()?)
 }
 
-/// Wraps a decoder failure in the error type the rest of the crate uses.
+/// Wraps a decoder failure in the error type the rest of the crate uses. The
+/// decoder reports a file that ends too early as a bare "failed to fill whole
+/// buffer"; that is turned into a message a person can act on.
 fn decoding_error(e: jpeg_decoder::Error) -> ImageError {
     match e {
+        jpeg_decoder::Error::Io(io) if io.kind() == ErrorKind::UnexpectedEof => truncated(),
         jpeg_decoder::Error::Io(io) => ImageError::IoError(io),
         other => ImageError::Decoding(DecodingError::new(
             ImageFormatHint::Exact(ImageFormat::Jpeg),
             other,
         )),
     }
+}
+
+/// The error for a JPEG whose picture data stops early (FR-LIB-10).
+pub(crate) fn truncated() -> ImageError {
+    ImageError::Decoding(DecodingError::new(
+        ImageFormatHint::Exact(ImageFormat::Jpeg),
+        "truncated JPEG: the file ends before the picture data does",
+    ))
+}
+
+/// Checks that the JPEG in `reader` is complete: its headers, all of its picture
+/// data and the end-of-image marker are there. Walks the JPEG's marker segments
+/// and skips over the picture data, so it costs one sequential read of the file
+/// and no memory to speak of. Bytes after the end marker (thumbnails, maker
+/// notes, a motion-photo video) are ignored.
+///
+/// The decoder in this module already notices a truncated file; this is the check
+/// for JPEGs it hands to the lenient full decoder, which would otherwise fill the
+/// missing part with grey and call the file fine.
+///
+/// # Errors
+/// Only read errors; a cut-off file is `Ok(false)`.
+pub(crate) fn is_complete(mut reader: impl BufRead) -> std::io::Result<bool> {
+    let mut soi = [0u8; 2];
+    if reader.read_exact(&mut soi).is_err() || soi != [0xFF, 0xD8] {
+        return Ok(false);
+    }
+    let mut saw_scan = false;
+    let mut marker = next_marker(&mut reader)?;
+    while let Some(m) = marker {
+        match m {
+            // End of image: complete if there was a picture to end.
+            0xD9 => return Ok(saw_scan),
+            // Markers without a length: restart, SOI, TEM.
+            0x01 | 0xD0..=0xD8 => marker = next_marker(&mut reader)?,
+            _ => {
+                let mut len = [0u8; 2];
+                if reader.read_exact(&mut len).is_err() {
+                    return Ok(false);
+                }
+                let payload = u64::from(u16::from_be_bytes(len)).saturating_sub(2);
+                if skip(&mut reader, payload)? != payload {
+                    return Ok(false);
+                }
+                if m == 0xDA {
+                    saw_scan = true;
+                    marker = skip_entropy_data(&mut reader)?;
+                } else {
+                    marker = next_marker(&mut reader)?;
+                }
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// Reads up to the next marker and returns its code; `None` at the end of the file.
+fn next_marker(reader: &mut impl BufRead) -> std::io::Result<Option<u8>> {
+    let mut byte = [0u8; 1];
+    loop {
+        if reader.read(&mut byte)? == 0 {
+            return Ok(None);
+        }
+        if byte[0] != 0xFF {
+            continue; // Garbage between segments: tolerated, as decoders do.
+        }
+        // Any number of 0xFF fill bytes may precede the code.
+        loop {
+            if reader.read(&mut byte)? == 0 {
+                return Ok(None);
+            }
+            match byte[0] {
+                0xFF => {}
+                0x00 => break, // An escaped 0xFF, not a marker.
+                code => return Ok(Some(code)),
+            }
+        }
+    }
+}
+
+/// Skips the entropy-coded picture data after a scan header and returns the marker
+/// that ends it: `FF 00` is an escaped data byte and `FF D0..D7` a restart, both
+/// part of the data.
+fn skip_entropy_data(reader: &mut impl BufRead) -> std::io::Result<Option<u8>> {
+    loop {
+        match next_marker(reader)? {
+            Some(0xD0..=0xD7) => {}
+            other => return Ok(other),
+        }
+    }
+}
+
+/// Discards up to `n` bytes; returns how many there were.
+fn skip(reader: &mut impl BufRead, n: u64) -> std::io::Result<u64> {
+    std::io::copy(&mut reader.take(n), &mut std::io::sink())
 }
 
 #[cfg(test)]

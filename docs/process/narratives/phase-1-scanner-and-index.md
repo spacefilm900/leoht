@@ -140,7 +140,7 @@ scriptable CLI, and 1k/10k volume baselines (`docs/spec/01-foundations.md`, `doc
 * New advisory `Full-size` workflow: 24-megapixel generated files (`xtask gen-library --camera`) on CI, since the real originals
   cannot be committed.
 * Found along the way: a **JPEG cut off inside its picture data is not detected as damaged** (the decoder fills the rest with grey), see
-  "Surprises".
+  "Surprises" (fixed afterwards, see "PR: truncated JPEGs").
 
 ### PR: thumbnail memory (FR-FND-07, ADR-0009)
 * Keith's full-size photos showed that making thumbnails peaked at 836 to 955 MB, against a 500 MB budget. The cause was one full
@@ -153,6 +153,18 @@ scriptable CLI, and 1k/10k volume baselines (`docs/spec/01-foundations.md`, `doc
 * `tests/thumb_memory.rs` reads the process's peak RSS (Linux) around six 12 MP JPEGs and six big PNGs; with the reduced decode and the
   budget switched off it fails (JPEG phase +220 MB against a 110 MB limit), so it does guard the change. The `Full-size` workflow now fails
   above 500 MB on macOS as well.
+
+### PR: truncated JPEGs are damaged (FR-LIB-10)
+* The thumbnail-memory PR's decoder (`jpeg-decoder`) is strict, unlike the `image` crate's lenient one, so a cut-off baseline JPEG
+  already failed to decode. This PR makes that deliberate and complete: the error says "truncated JPEG: the file ends before the picture
+  data does" instead of "failed to fill whole buffer"; and JPEGs that go to the lenient full decoder (CMYK, arithmetic coding) are first
+  checked by a small marker walker (`is_complete`: headers, every scan, the end-of-image marker; bytes after it, such as a motion-photo
+  video, are ignored), which costs one sequential read of the file and no memory.
+* Policy decided here: a JPEG missing even its last two bytes (the end marker) counts as truncated, because the decoder cannot tell
+  "all the picture, no end marker" from "cut inside the picture". Cut at every point of a 66 KB JPEG (0, 1, 2, 3, 20, 150, 400 bytes,
+  10%, 25%, 50%, 90%, and the last 100, 10, 3, 2 and 1 bytes) the unit tests expect an error; the whole file is fine.
+* The pinned `#[ignore]` test is un-ignored (`tests/truncated_jpegs.rs`), and a library-level sweep cuts one JPEG nine ways.
+* **Limit:** detection happens when thumbnails are made, not in `leoht scan` alone; see STATUS.
 
 ## Prompts and agent patterns
 The executor brief asked for the Phase 1 requirements from the spec, strict adherence to ADR-0003 and the clean-room

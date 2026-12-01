@@ -47,6 +47,10 @@ name = "real_photos"
 path = "real_photos.rs"
 
 [[test]]
+name = "truncated_jpegs"
+path = "truncated_jpegs.rs"
+
+[[test]]
 name = "thumb_memory"
 path = "thumb_memory.rs"
 

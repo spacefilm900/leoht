@@ -1,6 +1,7 @@
 //! Decoding and resizing.
 
-use std::fs;
+use std::fs::{self, File};
+use std::io::BufReader;
 
 use camino::Utf8Path;
 use image::metadata::Orientation;
@@ -76,6 +77,11 @@ fn decode_thumbnail(
     if is_jpeg && let Some(reduced) = crate::jpeg::decode_reduced(path, max_edge, budget)? {
         let thumb = resize_to_fit(&DynamicImage::ImageRgb8(reduced.image), max_edge);
         return Ok(upright(thumb, reduced.orientation));
+    }
+    // The full decoder below is lenient: it fills a cut-off picture with grey and
+    // reports success. Reject a truncated JPEG first (FR-LIB-10).
+    if is_jpeg && !crate::jpeg::is_complete(BufReader::new(File::open(path)?))? {
+        return Err(crate::jpeg::truncated());
     }
     let mut decoder = reader.into_decoder()?;
     // A missing or unreadable orientation tag means "as stored", not a failure.
