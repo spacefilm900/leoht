@@ -52,6 +52,9 @@ A trial that fails any item below is not ready to hand to Keith. Master checks e
 | T9 | **Safe to throw away:** quitting and deleting the app leaves nothing behind except a clearly named cache folder, whose removal is described in the checklist. | Rehearsal removes the trial following the checklist. |
 | T10 | **Flagged where appropriate:** the feature is behind a feature flag that is on in the trial build and off in normal builds. | Normal build run shows no trial feature. |
 
+**Usability review before hand-off (from Phase 2, any trial with a screen).** Master (or another AI agent) reviews the trial's task flows with the heuristics in
+[`usability-review.md`](usability-review.md) and links the report on the trial issue. No open blocker or major finding unless Keith accepted it there. It is a stand-in for first-time users, not a replacement for Keith's feedback.
+
 **Cold-start rehearsal.** Before opening a trial issue, Master follows the checklist exactly as written, from a clean
 macOS user account or fresh runner and with no prior setup, and records the result (pass/fail per item and the time taken)
 in the issue. The rehearsal is the evidence that T1 to T10 hold.
@@ -80,6 +83,7 @@ cannot show a requirement, the record says "NOT TESTED" or "PARTIAL" instead of 
 - [ ] Working code merged; CI green on macOS and Linux
 - [ ] Core Principle 6: does the focused core (organise, view, crop, adjust) meet its quality bar before this phase widens scope?
 - [ ] Gt: every feature group shipped this phase had an early trial, with Keith's trial sign-off recorded (or a waiver that Keith recorded on the issue)
+- [ ] Usability review done for the phase's user-facing changes, findings logged, no open blocker or major unless Keith accepted it ([usability-review.md](usability-review.md), FR-FND-15); from Phase 2 on
 - [ ] Tests at the right levels (unit, integration, golden/perf/volume where the phase calls for them)
 - [ ] ADRs written/updated; `STATUS.md` current
 - [ ] "How we built X" narrative in `narratives/`

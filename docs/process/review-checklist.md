@@ -11,6 +11,8 @@
 
 **Tests**
 - [ ] New behaviour has tests at the right level; tests are deterministic
+- [ ] UI changes (from Phase 2): user-visible text comes from the string table in plain words; every new error has a title, an explanation and a next step; no dead end or screen without a way back (FR-FND-15)
+- [ ] Model and engine crates take no GUI dependency (`cargo xtask check-ui-boundary`, ADR-0010)
 - [ ] Golden-image changes include before/after and a reason; snapshot changes are intentional
 - [ ] Performance-sensitive code has a benchmark or volume test
 

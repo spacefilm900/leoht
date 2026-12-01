@@ -4,12 +4,14 @@ _Last updated: 2026-12-01 by Leoht Master. Update this file in every PR that mov
 
 ## Now
 **Phase 0 — scaffold.** The public repo `spacefilm900/leoht` exists and the scaffold PR #1 is merged to `main` (2026-11-27). CI is green on macOS (`macos-15`, Apple Silicon), Linux and
-(non-blocking) Windows; CodeRabbit has reviewed. The clean-room Picasa feature inventory (`docs/research/`) and the early-feature-trial gate (Gt) are merged (PR #2). The functional specification (`docs/spec/functional-spec.md`, 107 requirements) was reviewed by Keith on 2026-11-27 (PR #3) and his decisions are applied.
+(non-blocking) Windows; CodeRabbit has reviewed. The clean-room Picasa feature inventory (`docs/research/`) and the early-feature-trial gate (Gt) are merged (PR #2). The functional specification (`docs/spec/functional-spec.md`, 109 requirements since 2026-12-01: FR-FND-15 and FR-MAC-09 were added) was reviewed by Keith on 2026-11-27 (PR #3) and his decisions are applied.
 
 **Phase 1 — scanner and index: in progress** (started 2026-11-28 at Keith's instruction, "Do start"). Part one has
 merged to `main` (2026-11-28, Keith's "do merge"): PR #4 scanner, metadata and catalog index (ADR-0006 accepted);
 PR #5 thumbnails, the CLI (`docs/cli.md`), the no-network test and the HEIC trial check; PR #6 volume tests and first
 FR-FND-07 baselines. File watching (FR-LIB-02) is merged (PR #8, ADR-0007 accepted 2026-11-29); the Gt-LIB trial (PR #9, ADR-0008 accepted 2026-11-29) is merged; its zip is published, for Keith only, as the GitHub pre-release `trial-gt-lib-1` (https://github.com/spacefilm900/leoht/releases/tag/trial-gt-lib-1) built from the merged `main`. Keith's feedback comes through the Leoht Master chat; signing and notarisation are required before anyone else tries it.
+**Phase 2 — viewer and grid UI: plan accepted, building starts with the 2.0 spikes** (Keith approved the planning on 2026-12-01, t61u, after asking when he will see the UI, and accepted the plan and ADR-0010 the same day, t77u). The plan has seven sub-phases and about 30 PRs (was 27: one usability review-and-fixes PR per slice), with a first trial on Keith's own photos (folder tree and thumbnail grid) after about eleven, then a viewer trial and a keyboard-and-selection trial. **Keith decided on 2026-12-01 (t70u to t74u):** egui is the first UI (chosen for speed, not native feel), and a native Swift UI on the same Rust engine follows as Phase 5b, as a test of the engine and UI separation (FR-MAC-09); a CI check keeps the model and engine crates free of GUI crates from 2.1; a new requirement FR-FND-15 says the UI must be easy to understand and use; and a periodic AI usability review runs at each trial and phase exit (`docs/process/usability-review.md`). **His three answers (2026-12-01, t75u to t77u):** the early thin slice first, then the scalable engine; iPhone HEIC photos show as clear placeholder tiles in the trials; the trial opens his real folder in place, read-only, with the sample photos as the fall-back. The two-row prefetch margin in FR-BRW-02 is accepted. Spike PRs (2.0) are opened one at a time and are not merged without his approval. Details: `docs/process/phase-2-plan.md`, `docs/adr/0010-ui-architecture.md`, `docs/process/phase-2-test-strategy.md`, `docs/process/trials/gt-brw.md`.
+
 G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes: `docs/process/narratives/phase-1-scanner-and-index.md`.
 
 ## Phases
@@ -17,10 +19,11 @@ G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes
 |-------|----------------------------|-------|
 | 0 | Repo structure, data model, ADRs, CI skeleton, test harness, quality standards | **Done** (PRs #1–#3 merged; G0a cleared 2026-11-28 as a working name) |
 | 1 | Scanner & index, JPEG/PNG/HEIC/RAW, EXIF, thumbnails, SQLite + watch, CLI demo, volume tests 1k–10k | **In progress** (part one merged: PRs #4–#6; folder watching #8 and the Gt-LIB trial build #9 merged; the trial is published for Keith only and passed) |
-| 2 | Viewer & grid UI (egui) | Not started |
+| 2 | Viewer & grid UI (egui first; native Swift UI later as 5b) | **Plan accepted 2026-12-01** (PR #18): plan, ADR-0010 (Accepted), test strategy, usability review process and trial plan are merged; sub-phase 2.0 (spikes) starts; no UI code on `main` yet. See `docs/process/phase-2-plan.md` |
 | 3 | Non-destructive edit engine | Not started |
 | 4 | Stars, captions, tags, albums, search | Not started |
 | 5 | Mac polish & packaging | Not started |
+| 5b | Native Mac UI in Swift on the same Rust engine (test of the engine and UI separation; FR-MAC-09) | Planned 2026-12-01 (Keith, t70u to t74u); timing open, sized at entry |
 | 6+ | Linux/Windows, faces, geotag, batch ops, 100k+ scale | Not started |
 
 ## Human gates (Keith)
@@ -41,6 +44,7 @@ G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes
 | OQ-2 to OQ-6, SQ-3 (defaults in the spec) | **Default applied, may revisit** (Keith did not object 2026-11-27); G-import gate stands |
 | OQ-1: Picasa metadata import | **Decided by Keith 2026-11-27:** read-only importer, Phase 6 or later, gated on a legal review (gate G-import) |
 | Early feature trials (Gt): each feature group ships as a rough trial Keith tries on his Apple Silicon Mac before polish; every trial must be very easy to run (`docs/process/phase-gates.md`) | **Adopted 2026-11-27** at Keith's request. First trial, Gt-LIB (command-line library engine, `docs/process/trials/gt-lib.md`, ADR-0008 accepted 2026-11-29): **published 2026-11-30 as a GitHub pre-release for Keith only**. Unsigned, with the one-line `xattr` workaround, which Keith accepted for his own trial; **Apple Developer ID signing and notarisation are required before anyone else tries a trial**. Keith gives his feedback in the Leoht Master chat (T7 satisfied that way for this trial); Master logs it on the trial issue [#10](https://github.com/spacefilm900/leoht/issues/10). **Keith's verdict, 2026-11-30: PASS** (all checks passed on his Mac, macOS 26.5.2; logged on [#10](https://github.com/spacefilm900/leoht/issues/10#issuecomment-7293977923)). Small friction fixes (use `./try.sh`, drag a folder in, README wording) are in the text for the next trial build |
+| ADR-0010 (UI architecture) and the Phase 2 plan, gate Gx-arch | **Cleared 2026-12-01** (t77u: "that's okay. Go ahead on that basis."): ADR-0010 Accepted; the plan, the FR-FND-15 requirement, the Phase 5b native Swift UI, the thin-slice-first order, HEIC placeholder tiles, the real-folder-in-place trial and the two-row prefetch margin are all approved |
 | Focused-core quality bar (Core Principle 6): define measurable bars for organise, view, crop and adjust before widening scope | Open (define during Phase 1–3 planning) |
 | Choose and set up a CLA (and CLA bot); until then outside PRs are not merged (ADR-0005) | Open |
 | IP-lawyer review before any commercial release: HEVC patents, RAW licences, trademark, CLA wording, paid-edition structure (ADR-0005) | Open (not needed for development) |
