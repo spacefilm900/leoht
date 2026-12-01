@@ -31,7 +31,7 @@ memory and time was spent on pixels that were thrown away.
 * `MemoryBudget` (384 MiB by default, three quarters of the browsing budget, counted in worst-case estimates, so real use is lower) hands out permits sized by each decode's expected
   working memory. A decode waits for room; one bigger than the whole budget runs alone. Every decode other than the reduced
   JPEG path, and embedded previews, go through it. Progressive JPEGs keep their full-size coefficients, so they are charged
-  for those at the 4:4:4 worst case (6 bytes per pixel), and the decoder is dropped before the permit is returned. A header that would need more than `MAX_DECODE_BYTES` is refused.
+  for those at the 4:4:4 worst case (6 bytes per pixel, with both sizes rounded up to whole 16-pixel units because the decoder pads every component: a very narrow picture costs far more than width x height), and the decoder is dropped before the permit is returned. A header that would need more than `MAX_DECODE_BYTES` is refused.
 * JPEGs the reduced decoder does not support (CMYK, arithmetic coding, 12 bit) fall back to the full decode, under the
   budget.
 

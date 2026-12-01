@@ -39,6 +39,22 @@ const BYTES_PER_REDUCED_PIXEL: u64 = 8;
 /// under-counting would let a huge file past the cap, so it is charged at 6.
 const BYTES_PER_PROGRESSIVE_PIXEL: u64 = 6;
 
+/// Rounds a length up to a whole number of 16-pixel units: the decoder pads every
+/// component to whole blocks, and 4:2:0 files to whole 16x16 MCUs, so a very narrow
+/// picture costs far more than width x height suggests.
+fn padded(length: u16) -> u64 {
+    u64::from(length).div_ceil(16) * 16
+}
+
+/// Working bytes needed to decode a `full`-size picture reduced to `reduced`.
+fn estimate(full: (u16, u16), reduced: (u16, u16), progressive: bool) -> u64 {
+    let mut bytes = padded(reduced.0) * padded(reduced.1) * BYTES_PER_REDUCED_PIXEL;
+    if progressive {
+        bytes += padded(full.0) * padded(full.1) * BYTES_PER_PROGRESSIVE_PIXEL;
+    }
+    bytes
+}
+
 /// A reduced picture and the orientation its EXIF asks for.
 #[derive(Debug)]
 pub(crate) struct Reduced {
@@ -79,14 +95,8 @@ pub(crate) fn decode_reduced(
     let want = u16::try_from(target_edge.saturating_mul(HEADROOM)).unwrap_or(u16::MAX);
     let (width, height) = decoder.scale(want, want).map_err(decoding_error)?;
 
-    let (full, reduced) = (
-        u64::from(info.width) * u64::from(info.height),
-        u64::from(width) * u64::from(height),
-    );
-    let mut bytes = reduced * BYTES_PER_REDUCED_PIXEL;
-    if info.coding_process == CodingProcess::DctProgressive {
-        bytes += full * BYTES_PER_PROGRESSIVE_PIXEL;
-    }
+    let progressive = info.coding_process == CodingProcess::DctProgressive;
+    let bytes = estimate((info.width, info.height), (width, height), progressive);
     if bytes > MAX_DECODE_BYTES {
         // Refused, not attempted: a hostile header must not be able to ask for gigabytes.
         return Err(ImageError::Limits(LimitError::from_kind(
