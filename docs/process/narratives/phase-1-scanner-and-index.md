@@ -271,6 +271,11 @@ at 1k took 262 to 1 001 ms (median 342) and at 10k 2 051 to 4 223 ms (median 2 7
 (`perf/baselines.json`) are the medians, with the raw runs in `perf/samples/` and `cargo xtask record-baselines` to derive them. **What this
 showed:** a median baseline with the old rule (fail at 25% and 100 ms slower) would have failed 4 of the 7 runs on macOS (8 of 70 checks; the old
 single-run baseline failed 1 run), so the rule now also requires the run to be slower than the slowest recorded one. Volume is still advisory.
+**First fresh run after recording (this PR's own Volume run, same binary as main, 2026-12-01):** it failed on both platforms. Ubuntu
+thumbnails were 4 115 ms at 1k and 39 634 ms at 10k against medians of 2 498 and 24 696 (slowest recorded runs 3 222 and 31 941); macOS 10k
+rebuild was 392 ms against a median of 272 (slowest recorded 329). Nothing in the code changed, so this is runner noise outside what seven
+samples recorded: **the baselines still raise false alarms**, which is one more reason Volume must stay advisory, and the next step is more
+samples (20 or so) and a percentile, not a looser threshold picked by hand.
 Still open: 7 runs are few for a 10k number that varies by a factor of two, the library is synthetic, and the thumbnails baseline will be
 re-recorded after the reduced JPEG decode merges.
 

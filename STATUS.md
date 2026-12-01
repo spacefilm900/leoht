@@ -69,7 +69,7 @@ first 500 visible 182 / 254, warm start 2 / 14, rescan 6 / 56, rebuild 27 / 272,
 2 498 / 24 696). The noise is large: macos-15 cold scan at 1k ranged 262 to 1 001 ms and at 10k 2 051 to 4 223 ms across runs of unchanged code. **Finding:** with
 the median alone and the old rule (25% and 100 ms), 4 of the 7 recorded macos-15 runs would have failed on unchanged code (the first baseline, one run, failed 1 of 7). The
 regression rule now also requires the run to be slower than the slowest recorded run. Volume stays advisory; making it required needs
-more runs and a decision from Keith. The thumbnails baseline predates the reduced JPEG decode (PR #14): re-record after it merges.
+more runs and a decision from Keith. The first fresh run after recording still failed three checks on two platforms (runner noise): see the narrative. The thumbnails baseline predates the reduced JPEG decode (PR #14): re-record after it merges.
 
 First baselines (superseded by the above) from `Volume` run [46125712164](https://github.com/spacefilm900/leoht/actions/runs/46125712164),
 2026-11-28, on a **synthetic** library (640×480 JPEGs of about 20 KB; real camera JPEGs are 150–750× larger and RAW files more, so treat
