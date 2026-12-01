@@ -1,7 +1,7 @@
 # ADR-0010: UI architecture for the viewer and grid (Phase 2)
 
-* Status: **Proposed** (needs Keith's approval, gate Gx-arch)
-* Date: 2026-12-01 (revised the same day after Keith's decisions t70u to t74u; still Proposed)
+* Status: **Accepted** (Keith, 2026-12-01, t77u: "that's okay. Go ahead on that basis."; gate Gx-arch cleared)
+* Date: 2026-12-01 (revised the same day after Keith's decisions t70u to t74u; accepted by Keith the same day)
 * Deciders: Keith Haviland (owner), Leoht Master (coordinator)
 
 ## Context and problem statement
@@ -142,7 +142,7 @@ Last folder, scroll anchor (a path), tile size, panel state and sort order are w
   The build is ad-hoc signed (an Apple Silicon requirement that needs no developer account; **unverified** until the rehearsal checks it). Developer ID signing and notarisation stay required before anyone else tries it.
 * **Reading Keith's own folder:** the app opens photos read-only and writes nothing beside them. It records size and modification time of every file in the chosen folder when it
   opens it and compares them when it quits, and the "Copy trial details" menu item (T7) includes that result. The samples additionally get the full byte-hash check in CI (T5).
-* **HEIC:** trial builds exclude HEIC decoding (SQ-1, ADR-0004), so HEIC photos appear as "not supported in this trial" tiles; see the open decision in `docs/process/phase-2-plan.md`.
+* **HEIC:** trial builds exclude HEIC decoding (SQ-1, ADR-0004), so HEIC photos appear as "not supported in this trial" tiles; see the decision (placeholder tiles, decided 2026-12-01) in `docs/process/phase-2-plan.md`.
 * **Rehearsal:** `trial/rehearse.sh` gains an app mode: builds the bundle, checks arm64, minimum version and the signature, removes `quarantine` as the README says, starts the app with `--smoke` (opens the samples, renders a fixed number of frames, writes a report, exits)
   and compares hashes before and after. It cannot show the real window, Gatekeeper or a person; where it cannot, the record says "NOT TESTED" or "PARTIAL".
 
@@ -165,5 +165,5 @@ Keith's strategy (2026-12-01): egui first; later, a native Mac UI in SwiftUI and
 * Follow-ups: ADR-0008 addendum for the app bundle; `cargo xtask check-ui-boundary` and `xtask/gui-crates.txt` (Phase 2.1); Appendix A.2 rows (done in the planning PR); an ADR for the Rust-to-Swift boundary at Phase 5b entry; the usability review log (`docs/process/usability/`).
 
 ## Sources (clean-room rule 4)
-Keith's decisions of 2026-12-01 (t70u to t74u: egui first, native Swift UI later, boundary check, easy-to-use requirement, periodic usability review). Our requirements (`docs/spec/01-foundations.md`, `02-library-and-viewing.md`) and ADR-0001, -0006, -0007, -0008, -0009. egui and eframe 0.37.0 and egui_kittest 0.37.0 metadata (crates.io API, 2026-12-01; changelog of
+Keith's decisions of 2026-12-01 (t70u to t74u: egui first, native Swift UI later, boundary check, easy-to-use requirement, periodic usability review; t75u to t77u: thin slice first, HEIC placeholder tiles, real folder in place read-only, and acceptance of this ADR). Our requirements (`docs/spec/01-foundations.md`, `02-library-and-viewing.md`) and ADR-0001, -0006, -0007, -0008, -0009. egui and eframe 0.37.0 and egui_kittest 0.37.0 metadata (crates.io API, 2026-12-01; changelog of
 egui_kittest on GitHub). egui issue 2712 "Correct color on wide-gamut displays". wgpu pull request 10286 and issue figcraft 1538 on the macOS layer colour space (third-party reports; **not yet verified by us**). No Picasa software, screenshots or assets were used.

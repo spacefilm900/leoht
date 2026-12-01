@@ -71,7 +71,7 @@ Priority order and support level for the initial scanner + thumbnail + index. Ra
 - UI tests and performance checks on large grids.
 - **Easy to understand and use** (FR-FND-15, added 2026-12-01 at Keith's request): plain wording, discoverable actions, sensible defaults, no dead ends, clear errors, usable by a first-time user without documentation, checked by a periodic usability review ([`docs/process/usability-review.md`](docs/process/usability-review.md)).
 
-#### Phase 2 sub-phases and acceptance criteria (proposed 2026-12-01, for Keith's review)
+#### Phase 2 sub-phases and acceptance criteria (accepted by Keith, 2026-12-01)
 
 *Added by the Phase 2 planning PR; the four bullets above are Keith's original text and are unchanged (the fifth, on ease of use, was added at his request on 2026-12-01 together with his decisions t70u to t74u: egui first and a native Swift UI later, a CI boundary check, and a periodic usability review). Detail, sizing, risks and the decisions Keith must make: [`docs/process/phase-2-plan.md`](docs/process/phase-2-plan.md). UI architecture: [ADR-0010](docs/adr/0010-ui-architecture.md) (Proposed). Test strategy: [`docs/process/phase-2-test-strategy.md`](docs/process/phase-2-test-strategy.md). Trials: [`docs/process/trials/gt-brw.md`](docs/process/trials/gt-brw.md).*
 
@@ -228,5 +228,5 @@ The whole resolved tree (178 packages, including transitive ones) passes `cargo 
 - 2026-12-01: Appendix A.1 gains `jpeg-decoder` (thumbnail memory fix, ADR-0009). Keith's plan text above is otherwise unchanged.
 - 2026-12-01: FR-LIB-10 (truncated JPEGs are damaged) closed in code and tests; plan text unchanged. The limit (detected at thumbnail time, not at scan time) is recorded in `STATUS.md`.
 - 2026-12-01: Volume performance baselines re-recorded as medians of seven CI runs per platform with a documented method (`perf/README.md`); the performance targets in the plan are unchanged and Volume stays advisory.
-- 2026-12-01: Phase 2 sub-phases and acceptance criteria added under "Phase 2" (proposed, awaiting Keith's review), with ADR-0010 (Proposed). Keith's four Phase 2 bullets are unchanged. Appendix A.2 gains `egui_kittest` and the UI candidates checked that day.
+- 2026-12-01: Phase 2 sub-phases and acceptance criteria added under "Phase 2" (accepted by Keith the same day), with ADR-0010 (Accepted). Keith's four Phase 2 bullets are unchanged. Appendix A.2 gains `egui_kittest` and the UI candidates checked that day.
 - 2026-12-01 (revision): Keith's decisions t70u to t74u applied to the Phase 2 plan: egui first and a native Swift UI as Phase 5b (FR-MAC-09), `check-ui-boundary` from 2.1, new FR-FND-15 (easy to understand and use) with a periodic usability review process; Phase 2 resized to about 30 PRs. Stack bullet on the UI updated.

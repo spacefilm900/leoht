@@ -1,8 +1,8 @@
-# How we built the viewer and grid (Phase 2, planning)
+# How we built the viewer and grid (Phase 2, in progress)
 
 * Dates: 2026-12-01 → (open)
 * Agents/roles involved: Leoht Master (coordinator), executor agents working on a clone of the public repo
-* PRs / issues: planning PR #18 (open, not merged). No code yet.
+* PRs / issues: planning PR #18 (merged 2026-12-01 after Keith's go-ahead). Spike PRs of sub-phase 2.0 follow.
 
 _Progress note, updated with each Phase 2 PR. It becomes the Phase 2 narrative at the phase exit (Gn)._
 
@@ -42,8 +42,8 @@ _To be filled in as the phase proceeds._ The planning brief asked for: a plan ti
 a trial plan, planning only, no merge; the revision brief listed Keith's four decisions as numbered points.
 
 ## Decisions and human gates
-Decided: items above (t70u to t74u). Open: early thin slice or scalable engine first; HEIC photos in his trial; real folder read-only.
-Gates ahead: Gx-arch (ADR-0010), Gt-BRW-1 to -3, Gx-ux, Gn.
+Decided (t70u to t74u): items above. Decided on 2026-12-01 (t75u to t77u): the early thin slice first (Keith asked why the simple version first and what it avoids, was told it avoids waiting for the scalable engine at the price of some throw-away code and a limit of roughly 20,000 photos in the first trial, and accepted); HEIC photos as placeholder tiles ("accepted on hEIC"); his real folder opened in place and read-only with the samples as the fall-back; the two-row prefetch margin. He then said "that's okay. Go ahead on that basis.", which cleared gate Gx-arch (ADR-0010 Accepted) and let #18 and the status note #17 be merged.
+Gates ahead: Gt-BRW-1 to -3, Gx-ux, Gn.
 
 ## What worked
 _Open._

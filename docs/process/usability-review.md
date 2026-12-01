@@ -1,6 +1,6 @@
 # Usability review (periodic, by an AI agent, published as part of the case study)
 
-Status: **proposed 2026-12-01** with the Phase 2 plan; process agreed in outline by Keith (t74u: "we will perform a periodic usability
+Status: **accepted 2026-12-01** with the Phase 2 plan (Keith, t77u); process agreed in outline by Keith (t74u: "we will perform a periodic usability
 review, by you or another AI"). Requirement: **FR-FND-15** (easy to understand and use). Check kind: `usability`
 ([`functional-spec.md`](../spec/functional-spec.md#2-how-to-read-this-specification)).
 

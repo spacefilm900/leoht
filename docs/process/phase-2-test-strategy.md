@@ -1,6 +1,6 @@
 # Phase 2 test strategy: viewer and grid UI
 
-Status: **proposed 2026-12-01** with the Phase 2 plan, for Keith's review. Builds on `docs/spec/` (FR-BRW, FR-FND), ADR-0003
+Status: **accepted by Keith on 2026-12-01** with the Phase 2 plan. Builds on `docs/spec/` (FR-BRW, FR-FND), ADR-0003
 (quality standards), ADR-0010 (UI architecture) and the Phase 1 harness (`leoht-testkit`, `cargo xtask gen-library`, the `Volume`
 and `Full-size` workflows). A requirement is not "done" in Phase 2 until every `Auto` line of its entry in `docs/spec/` (FR-BRW and FR-FND) is implemented by a test at one of the levels in the "Levels" table and runs in CI; each `Judge` line is answered by Keith in a trial and recorded on the trial issue, and each `usability` line by the usability review.
 
@@ -73,7 +73,7 @@ The most useful proof that the grid is virtualised is a count, not a timer:
 
 ## 6. Performance checks and starting-point targets
 Targets are **starting points** (Keith accepted the FR-FND-07 table on 2026-11-27 as such). Baselines are recorded as the median of at least five CI runs and a
-check fails only when it is more than 25% and 100 ms slower than the baseline **and** slower than the slowest recorded run (the rule in `perf/README.md`). For the memory (RSS) rows the time threshold cannot apply: the check fails when RSS is more than 25% and 50 MiB above the baseline and above the highest recorded run (proposed here; needs Keith's acceptance with this plan). Rows marked *new* are proposed here and need Keith's acceptance with this plan.
+check fails only when it is more than 25% and 100 ms slower than the baseline **and** slower than the slowest recorded run (the rule in `perf/README.md`). For the memory (RSS) rows the time threshold cannot apply: the check fails when RSS is more than 25% and 50 MiB above the baseline and above the highest recorded run (accepted with this plan, 2026-12-01). Rows marked *new* were accepted with this plan on 2026-12-01.
 
 | Metric | 1k | 10k | 100k | How it is measured |
 |---|---|---|---|---|

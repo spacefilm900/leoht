@@ -1,7 +1,6 @@
 # Phase 2 plan: basic viewer and grid UI
 
-Status: **proposed 2026-12-01**, revised the same day after Keith's decisions (t70u to t74u, below). Keith approved starting the planning (t61u). **Planning only: no UI code in this PR.** Reviewed by Keith through this
-PR (gate Gx-arch for ADR-0010, plus his answers to the decisions at the end). Plan text lives in `LEOHT_PLAN.md` (Phase 2); this file holds the detail.
+Status: **accepted by Keith on 2026-12-01** (t77u: "that's okay. Go ahead on that basis."), after his decisions t70u to t74u and his answers to the three open questions (t75u to t77u, recorded under "Decisions" below). ADR-0010 is Accepted with it. The planning PR (#18) contains no UI code. Plan text lives in `LEOHT_PLAN.md` (Phase 2); this file holds the detail.
 
 Related: [ADR-0010](../adr/0010-ui-architecture.md) (architecture), [test strategy](phase-2-test-strategy.md), [trial plan](trials/gt-brw.md),
 requirements in `docs/spec/02-library-and-viewing.md` (FR-BRW) and `01-foundations.md` (FR-FND), phase gates in [phase-gates.md](phase-gates.md).
@@ -21,7 +20,7 @@ photo, a report of which folders a watcher batch changed, and a decode meant for
 Keith asked when he will see the UI. The shortest honest route is a **thin first slice**: build the window, tree and grid on the engine that exists (whole catalog in memory, a
 small on-demand thumbnail service), put everything behind one trait (`BrowseSource`), and hand Keith a trial on his own photos after about **eleven PRs**. The scalable engine (2.3) is
 then built **behind the same trait**, so it replaces the simple one without touching the screens. The cost of this order is some throw-away code (the in-memory source) and a stated limit in the
-first trial (up to roughly 20,000 photos; changes on disk appear after reopening). The alternative (scalable engine first) is about four PRs later for the first screen. See decision 1 (still open).
+first trial (up to roughly 20,000 photos; changes on disk appear after reopening). The alternative (scalable engine first) is about four PRs later for the first screen. Keith chose this order (decision 1, 2026-12-01).
 
 ## Sub-phases and pull requests
 Each line is one PR of reviewable size (files under the 300-line soft limit, `cargo xtask ci` green, CodeRabbit reviewed). Sizes are counts, not dates.
@@ -77,7 +76,7 @@ About **11 PRs to the first trial**, then 9 more to the viewer trial (the scalab
 **Phase 5b (native Swift UI) is not sized here.** It is expected to be comparable to Phase 2 plus a boundary layer, but its size depends on what the Phase 2 spikes and the first trials teach us about the engine surface; it is sized at its phase entry, with its own ADR.
 
 ## Gates and what Keith is asked to do
-* **Now:** approve or change this plan and ADR-0010 (gate Gx-arch), and answer the decisions below.
+* **Done 2026-12-01:** plan and ADR-0010 approved (gate Gx-arch cleared) and the three open decisions answered (below).
 * **Per trial (Gt):** ten minutes on his Mac; verdict recorded before polish of that slice.
 * **Usability review (new, FR-FND-15):** before each trial hand-off and at the exit, by Master or another AI agent; Keith's own feedback by chat is logged alongside. No open blocker or major unless he accepts it.
 * **Gx-ux:** UX review of the finished viewer and grid, at the polish step.
@@ -94,7 +93,7 @@ About **11 PRs to the first trial**, then 9 more to the viewer trial (the scalab
 | First-sight cost on full-size photos | A grid of 24 MP originals on a slow drive | Spike measures; read-once hash-while-decoding fallback is designed |
 | Headless snapshots not deterministic | Flaky required check | Stay advisory until two identical runs on two runners |
 | Wall-clock perf noise | Phase 1 showed runner noise beats seven samples | Work-count tests are the required checks; timings advisory |
-| HEIC in Keith's own folder | Many iPhone photos would be placeholders | Decision 2 |
+| HEIC in Keith's own folder | Many iPhone photos would be placeholders | Decided 2026-12-01: placeholder tiles (decision 2) |
 | An AI usability review gives false comfort | It is a heuristic stand-in, not user research; it can state what is not on screen | Evidence required for every finding, Master verifies before logging, source recorded, Keith's feedback stays the evidence of record (usability-review.md) |
 | The egui UI will not feel Mac-native | Keith's design goal | Accepted as the cost of speed; Mac-convention findings are tagged `mac-native` and feed the Phase 5b checklist |
 | The engine/UI boundary leaks | Phase 5b's success measure | CI boundary check from 2.1; plain-data rule; leaks documented, not hidden |
@@ -104,11 +103,11 @@ About **11 PRs to the first trial**, then 9 more to the viewer trial (the scalab
 ## Decisions
 **Decided by Keith (2026-12-01, t70u to t74u):** the four points under "Keith's decisions" above, including **egui as the first UI, with a native Swift UI later (Phase 5b)**. That settles the earlier question 4 ("egui for the whole phase?"): yes, for the first UI, with the reason stated honestly.
 
-**Still open, plain language, three of them.** A recommendation is given for each; nothing is blocked on 2 and 3 until the work reaches them, and decision 1 sets the order.
-1. **Early look or scalable first?** Do you want to see the folder tree and thumbnails **as early as possible** (about eleven PRs), on a simple version that copes with up to roughly 20,000 photos and only notices new files when reopened, with the scalable version following before the viewer?
-   Or wait about four PRs longer for the scalable version first. *Recommended: the early look.*
-2. **iPhone (HEIC) photos in your own folder.** Our rule so far is that trial builds do not read HEIC (legal review pending), so those photos show as grey tiles saying "not supported in this trial". Is that acceptable for the first trials, or should we ask
-   the Mac's own built-in reader to show them in your trial only (this reopens the decision of 2026-11-27 and needs a small legal check first)? *Recommended: keep them as clear placeholders for now.*
-3. **Your real folder, in place, read-only.** OK for the trial to open a folder of your real photos where they are (it only reads, never writes, and tells you at the end that nothing changed), rather than a copy? *Recommended: yes, with the sample photos as a fall-back button.*
+**The three questions, answered by Keith on 2026-12-01 (t75u to t77u):**
+1. **Early look or scalable first? Decided: the early look.** The simple version first (up to roughly 20,000 photos; changes on disk seen after reopening), the scalable engine behind the same trait before the viewer. Accepted after Keith asked why the simple version first and what it avoids (t75u) and was given the explanation (t77u).
+2. **iPhone (HEIC) photos in his own folder. Decided: clear placeholder tiles** ("not supported in this trial"); no use of the Mac's own reader for HEIC in the trials (t76u: "accepted on hEIC"). The 2026-11-27 decision (SQ-1) stands.
+3. **His real folder, in place, read-only. Decided: yes**, with the sample photos as the fall-back button (t77u). The app only reads, writes nothing beside the photos, and reports at quit whether sizes and modification times are unchanged.
+
+Also accepted with the plan: the two-row prefetch margin in FR-BRW-02, the *new* performance rows and the memory-row rule in the test strategy.
 
 **For later, not now:** when the native Swift UI (Phase 5b) should happen (default: after the focused core; you may pull it forward, for example right after Phase 2) and which boundary technology it uses (decided in that phase's ADR). Tile shape, spacing and what shows under each tile we will ask while he tries it.

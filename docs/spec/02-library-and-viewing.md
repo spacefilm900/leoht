@@ -72,7 +72,7 @@ A folder list mirrors the real folders (tree or flat), sortable by name, date or
 ### FR-BRW-02 Thumbnail grid
 *Phase 2 · Core · Traces: VIEW-01, MOD-12*
 A virtualised grid shows thumbnails with a size slider, optional file name and caption under each, and stays smooth at any library size.
-- **Auto** (`perf`, `volume`, `ui`): frame and jump budgets from FR-FND-07 on 1k and 10k; only visible items plus a prefetch margin of at most two rows ahead in the scroll direction (proposed 2026-12-01, tuned by the spike) are loaded (counted); snapshot tests at 1x and 2x scale.
+- **Auto** (`perf`, `volume`, `ui`): frame and jump budgets from FR-FND-07 on 1k and 10k; only visible items plus a prefetch margin of at most two rows ahead in the scroll direction (accepted by Keith 2026-12-01; the exact value is tuned by the spike) are loaded (counted); snapshot tests at 1x and 2x scale.
 - **Judge** (Gt-BRW): scroll fast through the sample library; answer fast, OK or slow, and whether any thumbnail looked wrong.
 
 ### FR-BRW-03 Selection and shortcuts

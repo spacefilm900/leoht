@@ -1,6 +1,6 @@
 # Trial plan Gt-BRW: browse and view (three trials)
 
-Status: **planned, proposed 2026-12-01** with the Phase 2 plan, for Keith's review. Nothing here is published. Written from
+Status: **planned; plan accepted by Keith on 2026-12-01** (his decisions: thin slice first, HEIC as placeholder tiles, his real folder opened in place and read-only with the sample photos as the fall-back). Nothing here is published. Written from
 [the trial checklist template](../trial-checklist-template.md); each trial gets its own copy of that template, filled in, on its trial issue
 when it is ready. Architecture: [ADR-0010](../../adr/0010-ui-architecture.md). Requirements: FR-BRW and FR-FND in `docs/spec/`.
 
@@ -16,7 +16,7 @@ when it is ready. Architecture: [ADR-0010](../../adr/0010-ui-architecture.md). R
   the folder Keith chooses when it opens it and compares when it quits; **Help > Copy trial details** shows that result next to the version and the system details (T7). For the samples, CI also compares byte hashes before and after.
 * **Safe to throw away (T9):** the cache and the preferences live in a `data/` folder inside `leoht-trial/`; deleting `leoht-trial/` removes everything the app made. macOS may also keep a "saved window state" file for the app; the checklist gives the one line that removes it, and the rehearsal checks whether it appears.
 * **Flagged (T10):** the `trial` cargo feature adds the welcome buttons for samples, "Copy trial details" and the before/after check; a normal build shows none of it.
-* **HEIC:** trial builds do not decode HEIC (SQ-1, ADR-0004, CI-enforced), so iPhone photos in his folder appear as a tile that says "not supported in this trial" with the format. That is a deliberate, visible limit, not a bug; see the open decision.
+* **HEIC:** trial builds do not decode HEIC (SQ-1, ADR-0004, CI-enforced), so iPhone photos in his folder appear as a tile that says "not supported in this trial" with the format. That is a deliberate, visible limit, not a bug (accepted by Keith, 2026-12-01).
 * **Checklist size (T6):** at most 10 items, about 10 minutes, with a verdict at the end: **accepted** or **changes requested** (then another trial of that slice).
 * **Cold-start rehearsal (T1 to T10 evidence):** `trial/rehearse.sh` gains an app mode (ADR-0010 section 10). It cannot show the real window, Gatekeeper or a person, and says so in its record.
 * **Easy to understand and use (FR-FND-15):** before each trial is handed over, Master or another AI agent runs the **usability review** ([`usability-review.md`](../usability-review.md)) on that slice's task flows from a walkthrough capture, and the report is linked on the trial issue. **No open blocker or major finding unless Keith accepts it on the issue.** The review is a heuristic stand-in for first-time users; it does not replace his feedback, and no real first-time user will have tried the build before him (trials are for Keith only until signing). In the trial he is asked one extra question per task: **"could you tell what to do without help?"** (yes, mostly, no); "mostly" or "no" is logged as a finding with the step where he hesitated.
