@@ -100,8 +100,10 @@ fn check_same_shape(platform: &str, samples: &[Sample]) -> Result<()> {
             .collect()
     };
     let first = shape(&samples[0]);
-    if first.is_empty() {
-        bail!("{platform}: {} has no metrics", samples[0].run);
+    // Every size needs at least one metric: matching empty tables would otherwise pass the
+    // comparison below and write an empty baseline.
+    if first.is_empty() || first.iter().any(|(_, metrics)| metrics.is_empty()) {
+        bail!("{platform}: {} has a size with no metrics", samples[0].run);
     }
     for sample in &samples[1..] {
         if shape(sample) != first {
@@ -235,8 +237,9 @@ mod tests {
         assert!(err.contains("at least 5"), "{err}");
     }
 
-    #[test]
-    fn a_sample_that_leaves_a_metric_out_is_refused() {
+    /// Runs `derive` over five samples of one fake platform whose `1000` metric table is
+    /// `metrics(i)`, returning the error text (the derivation must fail).
+    fn derive_from(metrics: impl Fn(usize) -> &'static str) -> String {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         fs::create_dir_all(root.join("perf/samples/test-os")).unwrap();
@@ -246,16 +249,33 @@ mod tests {
         )
         .unwrap();
         for i in 0..5 {
-            // The last run forgot the cold scan.
-            let metrics = if i == 4 {
+            let sample = format!(
+                r#"{{"run":"run-{i}","metrics_ms":{{"1000":{}}}}}"#,
+                metrics(i)
+            );
+            fs::write(root.join(format!("perf/samples/test-os/{i}.json")), sample).unwrap();
+        }
+        derive(root).unwrap_err().to_string()
+    }
+
+    #[test]
+    fn matching_empty_metric_tables_are_refused() {
+        for empty in ["{}", "[]", "null"] {
+            let err = derive_from(|_| empty);
+            assert!(err.contains("no metrics"), "{empty}: {err}");
+        }
+    }
+
+    #[test]
+    fn a_sample_that_leaves_a_metric_out_is_refused() {
+        // The last run forgot the cold scan.
+        let err = derive_from(|i| {
+            if i == 4 {
                 r#"{"warm_start":1.0}"#
             } else {
                 r#"{"cold_scan":1.0,"warm_start":1.0}"#
-            };
-            let sample = format!(r#"{{"run":"run-{i}","metrics_ms":{{"1000":{metrics}}}}}"#);
-            fs::write(root.join(format!("perf/samples/test-os/{i}.json")), sample).unwrap();
-        }
-        let err = derive(root).unwrap_err().to_string();
+            }
+        });
         assert!(
             err.contains("run-4") && err.contains("same sizes and metrics"),
             "{err}"
