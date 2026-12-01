@@ -14,6 +14,10 @@ fn main() -> ExitCode {
     }
     if std::env::args().any(|a| a == "--window-test") {
         return match leoht_ui::run_window_test() {
+            Ok(report) if !report.completed() => {
+                eprintln!("window test failed: closed after {} frames", report.frames);
+                ExitCode::FAILURE
+            }
             Ok(report) => {
                 let adapter = report.adapter.as_deref().unwrap_or("none (not wgpu)");
                 println!(

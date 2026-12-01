@@ -18,6 +18,14 @@ pub struct WindowReport {
     pub adapter: Option<String>,
 }
 
+impl WindowReport {
+    /// Whether the window stayed open for the whole test (not closed early by the user or the system).
+    #[must_use]
+    pub fn completed(&self) -> bool {
+        self.frames >= FRAMES_BEFORE_CLOSE
+    }
+}
+
 struct TestApp {
     frames: u32,
     report: Arc<Mutex<WindowReport>>,
