@@ -8,7 +8,8 @@ use camino::Utf8Path;
 use image::{DynamicImage, ImageReader, Limits, RgbImage, codecs::jpeg::JpegEncoder};
 use leoht_core::Orientation;
 
-use crate::{ThumbError, resize_to_fit, thumbnail};
+use crate::resize::full_decode_estimate;
+use crate::{MemoryBudget, ThumbError, resize_to_fit, thumbnail};
 
 /// Largest decoded image, in bytes, one decode may allocate. A 100 MP RGB
 /// photo needs about 300 MB; anything past this is refused, not attempted,
@@ -84,10 +85,14 @@ pub fn render(req: &Request<'_>) -> Result<(RgbImage, ThumbOrigin), ThumbError> 
     Ok((thumbnail(req.source, req.max_edge)?, ThumbOrigin::Decoded))
 }
 
+/// Decodes an embedded preview. Previews are usually small, but some cameras embed
+/// a near-full-size one, so the decode is counted against the shared budget too.
 fn decode_preview(bytes: &[u8]) -> Result<DynamicImage, image::ImageError> {
     let mut reader = ImageReader::with_format(Cursor::new(bytes), image::ImageFormat::Jpeg);
     reader.limits(decode_limits());
-    reader.decode()
+    let decoder = reader.into_decoder()?;
+    let _permit = MemoryBudget::shared().acquire(full_decode_estimate(&decoder));
+    DynamicImage::from_decoder(decoder)
 }
 
 /// Writes `thumb` as a JPEG at `dest`, creating parent folders. The bytes go

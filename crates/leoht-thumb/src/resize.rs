@@ -3,9 +3,12 @@
 use std::fs;
 
 use camino::Utf8Path;
-use image::{DynamicImage, ImageDecoder, ImageReader, RgbImage, imageops::FilterType};
+use image::metadata::Orientation;
+use image::{
+    ColorType, DynamicImage, ImageDecoder, ImageFormat, ImageReader, RgbImage, imageops::FilterType,
+};
 
-use crate::ThumbError;
+use crate::{MemoryBudget, ThumbError};
 
 /// Sources more than this many times the target edge are pre-shrunk.
 const PRE_SHRINK_FACTOR: u32 = 4;
@@ -33,32 +36,88 @@ pub fn resize_to_fit(img: &DynamicImage, max_edge: u32) -> RgbImage {
         .to_rgb8()
 }
 
-/// Decodes `path` and applies its EXIF orientation, so a phone photo stored
-/// sideways (orientation 6, say) is upright. The `image` crate does not do this
-/// by itself: the caller must read the orientation from the decoder and apply it.
-fn decode_upright(path: &Utf8Path) -> Result<DynamicImage, image::ImageError> {
+/// Working bytes per pixel a full `image`-crate decode needs beyond the decoded
+/// picture itself: the decoder's own planes and buffers. Measured: an RGB PNG of
+/// 30 MP peaks at about 3 bytes per pixel (just the picture), a 4:2:0 JPEG at about 4.
+const FULL_DECODE_SLACK_PER_PIXEL: u64 = 1;
+
+/// Extra bytes per pixel when the decoded picture is not already 8-bit RGB: the
+/// conversion to RGB makes a second copy.
+const CONVERSION_COPY_PER_PIXEL: u64 = 3;
+
+/// How many bytes a full decode of the image behind `decoder` is expected to need.
+pub(crate) fn full_decode_estimate(decoder: &impl ImageDecoder) -> u64 {
+    let (width, height) = decoder.dimensions();
+    let color = decoder.color_type();
+    let mut per_pixel = u64::from(color.bytes_per_pixel()) + FULL_DECODE_SLACK_PER_PIXEL;
+    if color != ColorType::Rgb8 {
+        per_pixel += CONVERSION_COPY_PER_PIXEL;
+    }
+    u64::from(width) * u64::from(height) * per_pixel
+}
+
+/// Decodes `path` as small as is useful for a thumbnail of `max_edge`, makes the
+/// thumbnail and applies the file's EXIF orientation to it, so a phone photo
+/// stored sideways (orientation 6, say) comes out upright. The `image` crate
+/// does not rotate by itself: the orientation is read from the decoder here.
+///
+/// Memory: a JPEG is decoded reduced by the DCT (see [`crate::jpeg`]), so even a
+/// 24 MP photo costs a few MB. Everything else is decoded in full, after
+/// reserving its expected size from `budget`. The rotation is done last, on the
+/// thumbnail, not on the decoded picture, so it costs nothing either.
+fn decode_thumbnail(
+    path: &Utf8Path,
+    max_edge: u32,
+    budget: &MemoryBudget,
+) -> Result<RgbImage, image::ImageError> {
     let mut reader = ImageReader::open(path)?.with_guessed_format()?;
     reader.limits(crate::decode_limits());
+    let is_jpeg = reader.format() == Some(ImageFormat::Jpeg);
+    if is_jpeg && let Some(reduced) = crate::jpeg::decode_reduced(path, max_edge, budget)? {
+        let thumb = resize_to_fit(&DynamicImage::ImageRgb8(reduced.image), max_edge);
+        return Ok(upright(thumb, reduced.orientation));
+    }
     let mut decoder = reader.into_decoder()?;
     // A missing or unreadable orientation tag means "as stored", not a failure.
     let orientation = decoder.orientation().ok();
-    let mut img = DynamicImage::from_decoder(decoder)?;
-    if let Some(orientation) = orientation {
-        img.apply_orientation(orientation);
-    }
-    Ok(img)
+    let _permit = budget.acquire(full_decode_estimate(&decoder));
+    let img = DynamicImage::from_decoder(decoder)?;
+    let thumb = resize_to_fit(&img, max_edge);
+    Ok(upright(thumb, orientation))
+}
+
+/// Applies an EXIF orientation to a finished thumbnail, if there is one.
+fn upright(thumb: RgbImage, orientation: Option<Orientation>) -> RgbImage {
+    let Some(orientation) = orientation else {
+        return thumb;
+    };
+    let mut img = DynamicImage::ImageRgb8(thumb);
+    img.apply_orientation(orientation);
+    img.into_rgb8()
 }
 
 /// Decodes the image at `path` and returns an upright thumbnail no larger than `max_edge`.
+/// Decodes share the process-wide [`MemoryBudget::shared`].
 ///
 /// # Errors
 /// Returns [`ThumbError::Decode`] if the file cannot be opened or decoded.
 pub fn thumbnail(path: &Utf8Path, max_edge: u32) -> Result<RgbImage, ThumbError> {
-    let img = decode_upright(path).map_err(|source| ThumbError::Decode {
+    thumbnail_within(path, max_edge, MemoryBudget::shared())
+}
+
+/// Like [`thumbnail`], reserving decode memory from `budget` instead of the shared one.
+///
+/// # Errors
+/// Returns [`ThumbError::Decode`] if the file cannot be opened or decoded.
+pub fn thumbnail_within(
+    path: &Utf8Path,
+    max_edge: u32,
+    budget: &MemoryBudget,
+) -> Result<RgbImage, ThumbError> {
+    decode_thumbnail(path, max_edge, budget).map_err(|source| ThumbError::Decode {
         path: path.to_owned(),
         source,
-    })?;
-    Ok(resize_to_fit(&img, max_edge))
+    })
 }
 
 /// True when `a` and `b` are the same file: same canonical path, or (Unix) the
@@ -181,7 +240,7 @@ mod tests {
     }
 
     #[test]
-    fn exif_orientation_6_is_applied_before_resizing() {
+    fn exif_orientation_6_is_applied_to_the_thumbnail() {
         let dir = tempfile::tempdir().unwrap();
         let p = Utf8PathBuf::from_path_buf(dir.path().join("rot.jpg")).unwrap();
         std::fs::write(&p, jpeg_with_orientation(6)).unwrap();

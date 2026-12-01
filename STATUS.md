@@ -1,6 +1,6 @@
 # Leoht status
 
-_Last updated: 2026-11-30 by Leoht Master. Update this file in every PR that moves a gate._
+_Last updated: 2026-12-01 by Leoht Master. Update this file in every PR that moves a gate._
 
 ## Now
 **Phase 0 — scaffold.** The public repo `spacefilm900/leoht` exists and the scaffold PR #1 is merged to `main` (2026-11-27). CI is green on macOS (`macos-15`, Apple Silicon), Linux and
@@ -84,5 +84,12 @@ with the files evicted from the cache), rescan, verify and `list --json` about 0
 1.3 s for 33 JPEGs, 39 ms per photo on 8 cores (about 220 ms of CPU each), peak memory 836 MB** (about 100 MB per worker). On 400
 files (the same photos with unique trailing bytes, 2.5 GB): thumbnails 11.8 s (36 ms per photo), peak 955 MB, `verify --hashes`
 0.8 s, scan 10 ms. The 10k extrapolation is about 6 minutes on this 8-core box, and roughly 15 minutes on a 3-core runner, against
-the informational 600 s: not yet measured, and the memory (about 1 GB while thumbnailing) deserves a worker cap or a
-downscaling decode before the Phase 2 grid. The `Full-size` workflow repeats this on CI with generated 24 MP files.
+the informational 600 s: not yet measured. The `Full-size` workflow repeats this on CI with generated 24 MP files.
+
+**Thumbnail memory fixed (2026-12-01, ADR-0009).** JPEGs are now decoded reduced (1/8 size for a 256 px thumbnail) and every
+other decode reserves its memory from a 384 MiB budget. Same photos, same box, 5 runs (3 for 400 files), medians: **40 files:
+peak 797 MB to 57 MB, 1.19 s to 0.75 s; 400 files: 936 MB to 79 MB, 11.9 s to 6.5 s** (cold cache the same: 0.70 s and 6.1 to
+7.2 s). Honest trade-off: libraries of progressive JPEGs or big PNGs get slower (18 progressive 24 MP files 1.2 s to 2.3 s, six 30 MP
+PNGs 0.38 s to 0.70 s) because the budget lets two or three decodes run at once, not eight; their memory falls from 1043 and 528 MB to about
+200 and 280 MB. A picture too small to reduce (640x480 files, for instance) still uses the old decoder, because the new one measured 19% slower on those. Thumbnails differ from the old ones by 2 of 255 per pixel on average (4.6 for the worst photo; fine detail only). The
+`Full-size` workflow now fails when `leoht thumbs` peaks above 500 MB (generated 24 MP files, macOS and Linux), and `tests/thumb_memory.rs` (Linux) checks that six 12 MP JPEGs add under 110 MB and six big PNGs under a 100 MB budget stay under 130 MB, which is what the old code failed.

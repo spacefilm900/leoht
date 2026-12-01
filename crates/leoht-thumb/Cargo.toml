@@ -13,7 +13,9 @@ publish.workspace = true
 leoht-core.workspace = true
 camino.workspace = true
 image.workspace = true
+kamadak-exif.workspace = true
 thiserror.workspace = true
+jpeg-decoder.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
