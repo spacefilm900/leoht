@@ -90,3 +90,16 @@ fn a_header_that_asks_for_gigabytes_is_refused_not_attempted() {
     let err = decode_reduced(&path, 256, &budget()).unwrap_err();
     assert!(matches!(err, ImageError::Limits(_)), "{err}");
 }
+
+#[test]
+fn the_estimate_counts_the_padding_of_very_narrow_pictures() {
+    // jpeg-decoder allocated 393,216 bytes of coefficients for an 8192 x 1 progressive
+    // 4:4:4 file (8192 x 8 samples x 3 components x 2 bytes) and 57,344 was once the estimate.
+    assert!(estimate((8192, 1), (1024, 1), true) >= 393_216);
+    // A baseline file costs only its reduced picture.
+    assert!(estimate((8192, 1), (1024, 1), false) < estimate((8192, 1), (1024, 1), true));
+    // A large file is not over-charged by the padding: within 1% of width x height.
+    let exact = 6720_u64 * 4480 * BYTES_PER_PROGRESSIVE_PIXEL;
+    let charged = padded(6720) * padded(4480) * BYTES_PER_PROGRESSIVE_PIXEL;
+    assert!(charged >= exact && charged - exact < exact / 100);
+}

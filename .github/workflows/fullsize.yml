@@ -75,8 +75,9 @@ jobs:
             name="$n-$(echo "$cmd" | tr ' ' '-')"
             ${{ matrix.time_cmd }} target/release/leoht --cache-dir "$RUNNER_TEMP/cache" $cmd "$lib" \
               > /dev/null 2> "perf-results/$name.txt" || true
-            wall=$(grep -Ei 'elapsed \(wall clock\)|real' "perf-results/$name.txt" | head -1 | sed 's/^[[:space:]]*//')
-            rss=$(grep -Ei 'maximum resident set size' "perf-results/$name.txt" | sed 's/^[[:space:]]*//')
+            # `|| true`: a missing line must not abort here, the memory step below reports it.
+            wall=$(grep -Ei 'elapsed \(wall clock\)|real' "perf-results/$name.txt" | head -1 | sed 's/^[[:space:]]*//' || true)
+            rss=$(grep -Ei 'maximum resident set size' "perf-results/$name.txt" | sed 's/^[[:space:]]*//' || true)
             echo "leoht $cmd: $wall | $rss" | tee -a perf-results/summary.txt
           done
       - name: Thumbnail memory stays under the FR-FND-07 budget (500 MB)
