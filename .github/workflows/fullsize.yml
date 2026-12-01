@@ -6,13 +6,15 @@
 # about 8 MB each with camera-like EXIF (the same shape as Keith's Canon EOS 5D Mark IV files).
 # Keith's own full-size originals are measured on a developer machine only.
 #
-# Advisory, like Volume: not part of `CI OK`, no budgets enforced. Results go to the job
-# summary and the `fullsize-<os>` artifact. Runs when this file changes and on demand.
+# Advisory, like Volume: not part of `CI OK`. The one enforced number is the peak memory of
+# `leoht thumbs` (500 MB, FR-FND-07), so a regression turns this job red. Results go to the job
+# summary and the `fullsize-<os>` artifact. Runs when this file, the thumbnail crate or the
+# test kit changes, and on demand.
 name: Full-size
 
 on:
   pull_request:
-    paths: [".github/workflows/fullsize.yml", "crates/leoht-testkit/**"]
+    paths: [".github/workflows/fullsize.yml", "crates/leoht-testkit/**", "crates/leoht-thumb/**"]
   workflow_dispatch:
     inputs:
       count:
@@ -77,6 +79,15 @@ jobs:
             rss=$(grep -Ei 'maximum resident set size' "perf-results/$name.txt" | sed 's/^[[:space:]]*//')
             echo "leoht $cmd: $wall | $rss" | tee -a perf-results/summary.txt
           done
+      - name: Thumbnail memory stays under the FR-FND-07 budget (500 MB)
+        shell: bash
+        run: |
+          # `time -l` (macOS) reports bytes, `time -v` (Linux) KiB. Peak RSS of `leoht thumbs`.
+          line=$(grep -Ei 'maximum resident set size' perf-results/2-thumbs.txt)
+          raw=$(echo "$line" | grep -Eo '[0-9]+' | head -1)
+          if [ "${{ runner.os }}" = macOS ]; then mb=$((raw / 1048576)); else mb=$((raw / 1024)); fi
+          echo "thumbs peak RSS: ${mb} MB (budget 500 MB)" | tee -a perf-results/summary.txt
+          test "$mb" -le 500
       - name: Job summary
         if: always()
         shell: bash
