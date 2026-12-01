@@ -136,6 +136,7 @@ Policy: only permissive licences in the default build, enforced by `cargo-deny` 
 | rusqlite 0.43.0 (`bundled`) | SQLite binding for the catalog | 0–1 | MIT [M] | Fine. Chosen over sqlx (ADR-0001). | in use |
 | libsqlite3-sys 0.40.0 + bundled SQLite C source | compiles SQLite into the binary | 0–1 | sys crate MIT [C]; SQLite itself public domain [R: sqlite.org/copyright.html] | Fine; no attribution needed for SQLite. | in use |
 | image 0.25.10 (`jpeg`, `png` only) | decode/encode JPEG & PNG, resize | 0–1 | MIT OR Apache-2.0 [M] | Fine. HEIC/RAW are *not* part of it. | in use |
+| jpeg-decoder 0.3.2 (default features off) | reduced-size (1/2, 1/4, 1/8) JPEG decoding for thumbnails (ADR-0009) | 1 | MIT OR Apache-2.0 [M] | Fine. Maintenance mode upstream; used behind one module (`leoht-thumb/src/jpeg.rs`), so replaceable. | in use |
 | kamadak-exif 0.6.2 | EXIF reading | 0–1 | BSD-2-Clause [M] | Fine; keep the copyright notice in distributions. | in use |
 | ignore 0.4.35 | directory walking, ignore patterns from `leoht-library.json` (ADR-0006) | 0–1 | Unlicense OR MIT [M] | Fine (choose MIT). | in use |
 | notify 9.0.0 | filesystem watching (`watch` feature) | 1 | CC0-1.0 [M] | Fine (public-domain dedication). | in use (optional feature) |
@@ -192,4 +193,6 @@ The whole resolved tree (178 packages, including transitive ones) passes `cargo 
 - 2026-11-27: Early feature trials added to the phased plan (one sentence under "Phased Development Plan") with an explicit ease-of-trial requirement, at Keith's request; details in `docs/process/phase-gates.md` (gate Gt). Keith's other plan text is unchanged.
 - 2026-11-27: Draft functional specification added at `docs/spec/` (requirements derived from the Picasa inventory; plan text unchanged). Keith decided OQ-1: Picasa metadata import is a read-only importer, Phase 6 or later, gated on a legal review.
 - 2026-11-27: Keith's review decisions applied to the functional specification (SQ-1 no HEIC in trial builds, SQ-2 performance targets accepted as starting points, SQ-4 rating model 0 to 5 stars plus reject, SQ-5 macOS 15 and Apple Silicon only, SQ-6 sample photos supplied by Keith). Plan text above is unchanged.
+- 2026-12-01: Appendix A.1 gains `jpeg-decoder` (thumbnail memory fix, ADR-0009). Keith's plan text above is otherwise unchanged.
+- 2026-12-01: FR-LIB-10 (truncated JPEGs are damaged) closed in code and tests; plan text unchanged. The limit (detected at thumbnail time, not at scan time) is recorded in `STATUS.md`.
 - 2026-12-01: Volume performance baselines re-recorded as medians of seven CI runs per platform with a documented method (`perf/README.md`); the performance targets in the plan are unchanged and Volume stays advisory.

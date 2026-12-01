@@ -140,7 +140,35 @@ scriptable CLI, and 1k/10k volume baselines (`docs/spec/01-foundations.md`, `doc
 * New advisory `Full-size` workflow: 24-megapixel generated files (`xtask gen-library --camera`) on CI, since the real originals
   cannot be committed.
 * Found along the way: a **JPEG cut off inside its picture data is not detected as damaged** (the decoder fills the rest with grey), see
-  "Surprises".
+  "Surprises" (fixed afterwards, see "PR: truncated JPEGs").
+
+### PR: thumbnail memory (FR-FND-07, ADR-0009)
+* Keith's full-size photos showed that making thumbnails peaked at 836 to 955 MB, against a 500 MB budget. The cause was one full
+  24-megapixel decode (about 100 MB) per worker thread, for a 256 px result.
+* Two changes: a JPEG is decoded **reduced** with `jpeg-decoder` (the DCT can rebuild blocks at 1/8 size, so a 24 MP photo is
+  decoded as 840x560), and a `MemoryBudget` (384 MiB) that every other decode reserves from, so big PNGs or progressive JPEGs queue
+  instead of piling up. Orientation is read from the EXIF data the decoder returns and applied to the finished thumbnail.
+* Result on the same photos: peak 797 MB to 57 MB, and faster (1.19 s to 0.75 s), see "Numbers". Libraries of progressive JPEGs or big
+  PNGs are slower (the budget runs two or three decodes at once, not eight): reported, not hidden.
+* **Found by the Volume workflow, fixed:** the first version reduced every JPEG, including the 640x480 files of the Volume library, which
+  it could not shrink. `jpeg-decoder` is slower than the `image` crate's decoder at a full-size decode (3000 such files: 2.28 s to 2.73 s,
+  +19%; macOS CI 10k thumbnails 28 s to 41 s, which failed the advisory check). A picture that cannot be reduced now goes to the old
+  decoder (back to 2.30 s). Last re-measure on Keith's originals, 5 runs each: peak 808 to 58 MB (medians), wall 1.11 s to 0.63 s.
+* `tests/thumb_memory.rs` reads the process's peak RSS (Linux) around six 12 MP JPEGs and six big PNGs; with the reduced decode and the
+  budget switched off it fails (JPEG phase +220 MB against a 110 MB limit), so it does guard the change. The `Full-size` workflow now fails
+  above 500 MB on macOS as well.
+
+### PR: truncated JPEGs are damaged (FR-LIB-10)
+* The thumbnail-memory PR's decoder (`jpeg-decoder`) is strict, unlike the `image` crate's lenient one, so a cut-off baseline JPEG
+  already failed to decode. This PR makes that deliberate and complete: the error says "truncated JPEG: the file ends before the picture
+  data does" instead of "failed to fill whole buffer"; and JPEGs that go to the lenient full decoder (CMYK, arithmetic coding) are first
+  checked by a small marker walker (`is_complete`: headers, every scan, the end-of-image marker; bytes after it, such as a motion-photo
+  video, are ignored), which costs one sequential read of the file and no memory.
+* Policy decided here: a JPEG missing even its last two bytes (the end marker) counts as truncated, because the decoder cannot tell
+  "all the picture, no end marker" from "cut inside the picture". Cut at every point of a 66 KB JPEG (0, 1, 2, 3, 20, 150, 400 bytes,
+  10%, 25%, 50%, 90%, and the last 100, 10, 3, 2 and 1 bytes) the unit tests expect an error; the whole file is fine.
+* The pinned `#[ignore]` test is un-ignored (`tests/truncated_jpegs.rs`), and a library-level sweep cuts one JPEG nine ways.
+* **Limit:** detection happens when thumbnails are made, not in `leoht scan` alone; see STATUS.
 
 ## Prompts and agent patterns
 The executor brief asked for the Phase 1 requirements from the spec, strict adherence to ADR-0003 and the clean-room
@@ -210,6 +238,10 @@ fake a pass").
   Windows test helper; the volume work in `25843eb`, finished and split into PR #6), and checked for further unknown
   commits before every push. Lesson: one working copy per agent, and an agent should commit early, so stray changes
   show up as unexplained commits rather than silently mixing with its own work.
+* **Memory numbers that were too good, then explained.** The first reduced-decode run showed 140 to 220 MB, still more than the
+  arithmetic said (about 15 MB). The cause was not the decoder: the `image` crate's JPEG decoder reads the whole file into memory just
+  to answer "what orientation?", and glibc keeps freed memory per thread. Reading the orientation from the reduced decoder's own EXIF
+  data removed the first (peak 57 MB); `MALLOC_ARENA_MAX=1` showed the second was allocator retention, not live data (13 MB).
 * The sandbox for the strace-based no-network test could not use the package manager (no root), so strace was
   unpacked from the Debian archive into the home folder to run the test locally before CI.
 
@@ -265,6 +297,11 @@ variant; GNU time). Scan is 10 ms or less for 40 files and 10 ms for 400 (60–8
 peak memory 836 and 955 MB.** Single-core cost is about 220 ms of CPU per 24-megapixel JPEG. Extrapolated to 10k real photos: about 6 minutes on 8 cores,
 about 15 minutes on a 3-core runner (informational budget 600 s; not measured at that size). What this does not cover: a slow
 external disk, macOS, RAW, and anything beyond 400 files; the 400-file library repeats the same photos with unique trailing bytes.
+
+**Thumbnail memory, before and after** (ADR-0009; same 40 originals and 400-file variant, same box, 5 and 3 runs, medians, GNU time).
+Before: 797 MB peak, 1.19 s (40 files); 936 MB, 11.9 s (400). After: **57 MB, 0.75 s; 79 MB, 6.5 s**. Cold cache: 0.70 s and 6.1 to 7.2 s.
+Slower cases: 18 progressive 24 MP JPEGs 1.2 s to 2.3 s (1043 to about 200 MB); six 30 MP PNGs 0.38 s to 0.70 s (528 to 279 MB). The thumbnails
+are not byte-identical to the old ones (mean 2 of 255 per pixel, worst photo 4.6, in fine foliage); checked by eye on the worst one.
 
 **Baselines re-recorded as medians (2026-12-01).** One run is one noisy sample: across seven `main` runs of unchanged code macos-15 cold scan
 at 1k took 262 to 1 001 ms (median 342) and at 10k 2 051 to 4 223 ms (median 2 767); first 500 visible at 1k 135 to 815 ms. The new baselines

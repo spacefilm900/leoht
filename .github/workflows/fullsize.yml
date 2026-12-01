@@ -6,13 +6,15 @@
 # about 8 MB each with camera-like EXIF (the same shape as Keith's Canon EOS 5D Mark IV files).
 # Keith's own full-size originals are measured on a developer machine only.
 #
-# Advisory, like Volume: not part of `CI OK`, no budgets enforced. Results go to the job
-# summary and the `fullsize-<os>` artifact. Runs when this file changes and on demand.
+# Advisory, like Volume: not part of `CI OK`. The one enforced number is the peak memory of
+# `leoht thumbs` (500 MB, FR-FND-07), so a regression turns this job red. Results go to the job
+# summary and the `fullsize-<os>` artifact. Runs when this file, the thumbnail crate or the
+# test kit changes, and on demand.
 name: Full-size
 
 on:
   pull_request:
-    paths: [".github/workflows/fullsize.yml", "crates/leoht-testkit/**"]
+    paths: [".github/workflows/fullsize.yml", "crates/leoht-testkit/**", "crates/leoht-thumb/**"]
   workflow_dispatch:
     inputs:
       count:
@@ -71,12 +73,32 @@ jobs:
           for cmd in "scan" "thumbs" "scan" "verify --hashes" "list --json"; do
             n=$((n + 1))
             name="$n-$(echo "$cmd" | tr ' ' '-')"
+            # Keep the exit status: a failed `leoht thumbs` can still report a small peak RSS.
+            status=0
             ${{ matrix.time_cmd }} target/release/leoht --cache-dir "$RUNNER_TEMP/cache" $cmd "$lib" \
-              > /dev/null 2> "perf-results/$name.txt" || true
-            wall=$(grep -Ei 'elapsed \(wall clock\)|real' "perf-results/$name.txt" | head -1 | sed 's/^[[:space:]]*//')
-            rss=$(grep -Ei 'maximum resident set size' "perf-results/$name.txt" | sed 's/^[[:space:]]*//')
+              > /dev/null 2> "perf-results/$name.txt" || status=$?
+            echo "$status" > "perf-results/$name.status"
+            # `|| true`: a missing line must not abort here, the memory step below reports it.
+            wall=$(grep -Ei 'elapsed \(wall clock\)|real' "perf-results/$name.txt" | head -1 | sed 's/^[[:space:]]*//' || true)
+            rss=$(grep -Ei 'maximum resident set size' "perf-results/$name.txt" | sed 's/^[[:space:]]*//' || true)
             echo "leoht $cmd: $wall | $rss" | tee -a perf-results/summary.txt
           done
+      - name: Thumbnail memory stays under the FR-FND-07 budget (500 MB)
+        shell: bash
+        run: |
+          # `time -l` (macOS) reports bytes, `time -v` (Linux) KiB. Peak RSS of `leoht thumbs`.
+          if [ "$(cat perf-results/2-thumbs.status 2>/dev/null)" != 0 ]; then
+            echo "::error::\`leoht thumbs\` failed (exit $(cat perf-results/2-thumbs.status 2>/dev/null)); its RSS does not count"
+            exit 1
+          fi
+          raw=$(grep -Ei 'maximum resident set size' perf-results/2-thumbs.txt | grep -Eo '[0-9]+' | head -1 || true)
+          if [ -z "$raw" ]; then
+            echo "::error::no 'maximum resident set size' in perf-results/2-thumbs.txt (did \`leoht thumbs\` run?)"
+            exit 1
+          fi
+          if [ "${{ runner.os }}" = macOS ]; then mb=$((raw / 1048576)); else mb=$((raw / 1024)); fi
+          echo "thumbs peak RSS: ${mb} MB (budget 500 MB)" | tee -a perf-results/summary.txt
+          test "$mb" -le 500
       - name: Job summary
         if: always()
         shell: bash
