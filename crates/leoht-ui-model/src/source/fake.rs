@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{BrowseSource, FolderEntry, PhotoEntry, SourceError};
 use crate::errors::ErrorKind;
-use crate::sort::{Sort, SortKey};
+use crate::sort::Sort;
 
 /// Made-up photos in folders, with counters.
 #[derive(Debug, Default)]
@@ -94,19 +94,7 @@ impl FakeSource {
             .iter()
             .filter(|p| Self::folder_of(&p.path) == folder)
             .collect();
-        list.sort_by(|a, b| {
-            let primary = match sort.key {
-                SortKey::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
-                SortKey::Date => a.modified_unix_secs.cmp(&b.modified_unix_secs),
-                SortKey::Size => a.size_bytes.cmp(&b.size_bytes),
-            };
-            let primary = if sort.descending {
-                primary.reverse()
-            } else {
-                primary
-            };
-            primary.then_with(|| a.path.cmp(&b.path))
-        });
+        list.sort_by(|a, b| a.compare(b, sort));
         list
     }
 }

@@ -9,8 +9,10 @@
 
 pub mod fake;
 
+use std::cmp::Ordering;
+
 use crate::errors::ErrorKind;
-use crate::sort::Sort;
+use crate::sort::{Sort, SortKey};
 
 /// A folder that has photos directly inside it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,6 +36,26 @@ pub struct PhotoEntry {
     pub modified_unix_secs: i64,
     /// Why this photo cannot be drawn, or `None` if it can. Never a blank tile (FR-BRW-10).
     pub placeholder: Option<ErrorKind>,
+}
+
+impl PhotoEntry {
+    /// How two photos are ordered under `sort`: by the key (names ignoring case), reversed if
+    /// descending, then by path ascending so equal keys never swap between runs. Every source
+    /// uses this one rule, so they agree.
+    #[must_use]
+    pub fn compare(&self, other: &Self, sort: Sort) -> Ordering {
+        let by_key = match sort.key {
+            SortKey::Name => self.name.to_lowercase().cmp(&other.name.to_lowercase()),
+            SortKey::Date => self.modified_unix_secs.cmp(&other.modified_unix_secs),
+            SortKey::Size => self.size_bytes.cmp(&other.size_bytes),
+        };
+        let by_key = if sort.descending {
+            by_key.reverse()
+        } else {
+            by_key
+        };
+        by_key.then_with(|| self.path.cmp(&other.path))
+    }
 }
 
 /// A source could not answer.

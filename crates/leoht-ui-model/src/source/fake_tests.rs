@@ -9,6 +9,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::sort::SortKey;
 
 fn source() -> FakeSource {
     FakeSource::new(&[("", 5), ("2024", 40), ("2024/Italy", 12)], 7)

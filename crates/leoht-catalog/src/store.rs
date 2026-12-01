@@ -27,6 +27,21 @@ impl Catalog {
         Self::from_connection(Connection::open(path)?)
     }
 
+    /// Opens an existing catalog for reading only, as a second connection beside the one that
+    /// writes (WAL lets it read while a scan commits batches). Nothing is created, migrated or
+    /// written, and any attempt to write fails. This is what a UI's query thread uses.
+    ///
+    /// # Errors
+    /// The file does not exist or is not a catalog, or SQLite failure.
+    pub fn open_read_only(path: &Utf8Path) -> Result<Self, CatalogError> {
+        let conn = Connection::open_with_flags(
+            path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )?;
+        conn.busy_timeout(BUSY_TIMEOUT)?;
+        Ok(Self { conn })
+    }
+
     /// Opens a throw-away in-memory catalog (tests, benchmarks).
     ///
     /// # Errors
@@ -231,3 +246,7 @@ fn upsert_in(tx: &rusqlite::Transaction<'_>, photos: &[Photo]) -> Result<(), Cat
 #[cfg(test)]
 #[path = "store_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "read_only_tests.rs"]
+mod read_only_tests;
