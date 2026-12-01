@@ -61,6 +61,8 @@ G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes
 * Windows CI becomes required in Phase 6.
 * GitHub retired the `macos-14` runner on 2026-11-02; CI uses `macos-15`. Revisit when `macos-15` is deprecated.
 
+**Post-merge note (2026-12-01).** PRs #14 (thumbnail memory, FR-FND-07), #15 (truncated JPEGs, FR-LIB-10) and #16 (Volume baselines) are merged to `main` at Keith's go-ahead; `main` is `e941c52`. Nothing was republished. **Proposal, not done:** re-record the thumbnails baseline (and re-check the rest) after the reduced JPEG decode, because `perf/baselines.json` still holds the pre-#14 thumbnail medians (macos-15 3 123 / 28 293 ms, ubuntu 2 498 / 24 696 ms). Method: collect the Volume artifacts of at least five (better 20) `main` runs on the post-merge binary, add them as `perf/samples/<platform>/*.json`, run `cargo xtask record-baselines`, and review the resulting diff; keep Volume advisory. Because the Volume library is 640x480 files, which the new code leaves to the old decoder, the change is expected to be small there.
+
 ## Risks
 * CodeRabbit's 28 first-review comments on PR #1 are triaged and fixed (Keith approved 2026-11-27). CodeRabbit skipped re-review of the later pushes, so run a manual review request if needed.
 * HEIC pure-Rust crates are weeks old (maintenance/correctness risk).
