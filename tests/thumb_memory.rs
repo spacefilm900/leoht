@@ -13,6 +13,9 @@
 //!
 //! One `#[test]` on purpose: the peak is per process, so parallel tests would pollute it.
 
+// Reading the peak RSS needs `/proc`, so the whole file is Linux-only.
+#![cfg(target_os = "linux")]
+
 mod common;
 
 use camino::{Utf8Path, Utf8PathBuf};
@@ -67,7 +70,6 @@ fn write_all(dir: &Utf8Path, ext: &str, count: u32) -> Vec<Utf8PathBuf> {
         .collect()
 }
 
-#[cfg(target_os = "linux")]
 mod peak {
     /// Starts a new measurement: the peak becomes the current resident size.
     pub fn reset() -> u64 {
@@ -87,7 +89,6 @@ mod peak {
     }
 }
 
-#[cfg(target_os = "linux")]
 #[test]
 fn thumbnails_of_big_photos_stay_within_the_memory_budget() {
     let library = TempLibrary::new();
@@ -133,11 +134,4 @@ fn thumbnails_of_big_photos_stay_within_the_memory_budget() {
         "PNG decodes grew resident memory by {} MB; the 100 MB budget should hold it near 80",
         grew / MB
     );
-}
-
-/// Where RSS cannot be read, the budget's own accounting is still checked in the unit tests.
-#[cfg(not(target_os = "linux"))]
-#[test]
-fn memory_is_measured_on_linux_only() {
-    let _ = (write_all, picture);
 }
