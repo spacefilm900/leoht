@@ -2111,6 +2111,13 @@ dependencies = [
 [[package]]
 name = "leoht-ui-model"
 version = "0.0.0"
+dependencies = [
+ "leoht-core",
+ "proptest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "libc"
