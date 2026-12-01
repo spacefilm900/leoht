@@ -152,6 +152,8 @@ jobs:
         os: [macos-15, ubuntu-latest]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Install pinned toolchain
         run: rustup toolchain install
       - name: Software Vulkan and OpenGL (Linux only)

@@ -58,7 +58,7 @@ fn a_named_tile_can_be_found_by_its_name() {
 }
 
 #[test]
-fn anonymous_tiles_are_caught_by_the_accessibility_check() {
+fn anonymous_tiles_have_no_accessible_name() {
     let harness = grid_harness(1_000, false);
     // Unnamed painted tiles are not even input widgets for the tree, so the check is silent:
     // the finding is that "clickable but anonymous" is invisible to assistive technology.

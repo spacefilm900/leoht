@@ -46,8 +46,11 @@ pub fn demo_name(index: usize) -> String {
 /// and clickable but anonymous, which is what a screen reader must not meet.
 pub fn demo_grid(ui: &mut egui::Ui, count: usize, columns: usize, labelled: bool) {
     let tile = 96.0;
+    // The painted tile is `tile - 4` high; `show_rows` adds the vertical item spacing itself, so
+    // it must be given the row height without spacing or its estimate drifts from the real rows.
+    let row_height = tile - 4.0;
     let rows = count.div_ceil(columns);
-    egui::ScrollArea::vertical().show_rows(ui, tile, rows, |ui, visible| {
+    egui::ScrollArea::vertical().show_rows(ui, row_height, rows, |ui, visible| {
         for row in visible {
             ui.horizontal(|ui| {
                 for column in 0..columns {
@@ -56,7 +59,7 @@ pub fn demo_grid(ui: &mut egui::Ui, count: usize, columns: usize, labelled: bool
                         break;
                     }
                     let (rect, response) =
-                        ui.allocate_exact_size(Vec2::splat(tile - 4.0), Sense::click());
+                        ui.allocate_exact_size(Vec2::splat(row_height), Sense::click());
                     paint_tile(ui, rect, index);
                     if labelled {
                         response.widget_info(|| {

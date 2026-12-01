@@ -14,11 +14,19 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if std::env::args().any(|a| a == "--window-test") {
-        let hold = std::env::args()
-            .skip_while(|a| a != "--hold-seconds")
-            .nth(1)
-            .and_then(|s| s.parse::<u64>().ok())
-            .unwrap_or(0);
+        // Absent means no extra hold; present but unparsable is an error, not a silent zero
+        // (a CI step that expects a long hold would otherwise screenshot a closed window).
+        let args: Vec<String> = std::env::args().collect();
+        let hold = match args.iter().position(|a| a == "--hold-seconds") {
+            None => 0,
+            Some(at) => {
+                let Some(Ok(seconds)) = args.get(at + 1).map(|v| v.parse::<u64>()) else {
+                    eprintln!("--hold-seconds needs a whole number of seconds after it");
+                    return ExitCode::FAILURE;
+                };
+                seconds
+            }
+        };
         return match leoht_ui::run_window_test(std::time::Duration::from_secs(hold)) {
             Ok(report) if !report.completed() => {
                 eprintln!("window test failed: closed after {} frames", report.frames);

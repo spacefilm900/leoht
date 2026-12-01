@@ -115,10 +115,19 @@ fn request_screenshot(ctx: &egui::Context, path: std::path::PathBuf) {
             .iter()
             .flat_map(egui::Color32::to_array)
             .collect();
-        if let (Ok(w), Ok(h)) = (u32::try_from(w), u32::try_from(h))
-            && let Some(img) = image::RgbaImage::from_raw(w, h, rgba)
+        // This only runs on the window-test path, a diagnostic tool whose output goes to a CI log,
+        // so a failure is reported on stderr rather than lost (the artifact step ignores gaps).
+        #[allow(clippy::print_stderr)]
         {
-            let _ = img.save(&path);
+            let saved = match (u32::try_from(w), u32::try_from(h)) {
+                (Ok(w), Ok(h)) => image::RgbaImage::from_raw(w, h, rgba)
+                    .ok_or_else(|| "pixel buffer does not match the size".to_owned())
+                    .and_then(|img| img.save(&path).map_err(|e| e.to_string())),
+                _ => Err("screenshot size out of range".to_owned()),
+            };
+            if let Err(err) = saved {
+                eprintln!("screenshot to {} failed: {err}", path.display());
+            }
         }
     });
     ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(callback));
