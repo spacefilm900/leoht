@@ -72,6 +72,9 @@ jobs:
           pid=$!
           sleep 5
           code=0; screencapture -x spike-out/screen.png || code=$?
+          # What macOS's accessibility interface (the one VoiceOver uses) reports for the window.
+          # Needs the runner to allow scripting System Events; it may be refused, which is a finding.
+          ax=0; perl -e 'alarm shift; exec @ARGV' 30 osascript -e 'tell application "System Events" to tell process "leoht-ui" to get entire contents of window 1' > spike-out/accessibility.txt 2>&1 || ax=$?
           wait $pid || true
           {
             echo "### screenshot (screencapture exit $code)"
@@ -80,6 +83,9 @@ jobs:
             ls -l spike-out
             echo "-- display, as macOS reports it"
             system_profiler SPDisplaysDataType 2>&1 | head -30
+            echo "-- accessibility tree via System Events (osascript exit $ax)"
+            head -c 3000 spike-out/accessibility.txt
+            echo
             echo "-- colour profile of the screen capture"
             sips -g profile -g space -g pixelWidth -g pixelHeight spike-out/screen.png 2>&1
             echo "-- colour profile of the window's own picture (expected: none)"
