@@ -1,0 +1,70 @@
+# Phase 2.0 spike (advisory, NOT part of "CI OK"): what the egui window does on a CI Mac.
+#
+# Answers, with evidence in the job summary and never by failing the PR:
+#   * does the leoht-ui binary build in release on macos-15 and how big is it?
+#   * does `--smoke` (one frame, no window) run?
+#   * does `--window-test` (real window, about thirty frames, then close) run on a CI runner,
+#     and which graphics adapter does wgpu pick (a hardware Metal device or none)?
+#   * does the same window test run with all internet network access denied (FR-FND-08)?
+#     The macOS sandbox profile denies sockets to remote addresses only: a window may legitimately
+#     use local IPC, which the "no network at all" profile of the CLI test would also kill.
+# Each step is allowed to fail so the summary shows every answer; read the summary.
+name: UI spike (advisory)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "crates/leoht-ui/**"
+      - ".github/workflows/ui-spike.yml"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  macos-window:
+    name: window on macos-15 (advisory)
+    runs-on: macos-15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release
+        run: cargo build -p leoht-ui --release
+      - name: Facts about the runner and the binary
+        continue-on-error: true
+        run: |
+          {
+            echo "## UI spike facts (macos-15)"
+            echo '```'
+            sw_vers
+            uname -m
+            ls -l target/release/leoht-ui | awk '{print "binary bytes:", $5}'
+            echo "linked libraries:"; otool -L target/release/leoht-ui | tail -n +2 | awk '{print $1}'
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Smoke (one frame, no window)
+        continue-on-error: true
+        run: |
+          out=$(./target/release/leoht-ui --smoke 2>&1); code=$?
+          printf '### smoke\nexit %s: `%s`\n' "$code" "$out" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $code
+      - name: Window test (real window, about thirty frames, then close)
+        continue-on-error: true
+        run: |
+          out=$(timeout 120 ./target/release/leoht-ui --window-test 2>&1); code=$?
+          printf '### window test\nexit %s: `%s`\n' "$code" "$out" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $code
+      - name: Window test with internet network access denied
+        continue-on-error: true
+        run: |
+          profile='(version 1)(allow default)(deny network* (remote ip) (with send-signal SIGKILL))'
+          out=$(timeout 120 /usr/bin/sandbox-exec -p "$profile" ./target/release/leoht-ui --window-test 2>&1); code=$?
+          printf '### window test, remote network denied\nexit %s (137 means the sandbox killed it): `%s`\n' "$code" "$out" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit $code

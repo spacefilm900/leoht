@@ -42,6 +42,9 @@ thiserror = "2.0"                   # typed errors in library crates
 tracing = "0.1"                    # structured logging in library crates (no printing)
 tracing-subscriber = { version = "0.3", features = ["env-filter"] } # log output for the CLI binary only
 
+# --- user interface (ADR-0010; only crates/leoht-ui may depend on it) ---
+eframe = { version = "0.37", default-features = false } # egui application shell; needs Rust 1.95, so leoht-ui sets its own rust-version
+
 # --- dev / test ---
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] } # benchmarks (scan/catalog baselines)
 insta = { version = "1.49", features = ["json"] }  # snapshot tests (sidecar layout)
@@ -49,7 +52,7 @@ proptest = "1.12"                   # property tests (any valid recipe round-tri
 tempfile = "3.27"                   # throw-away folders for tests
 
 # Deliberately NOT here yet (Phase 1+ decisions): rayon, libheif-rs, rawloader / libraw,
-# wgpu, egui/eframe, tract. See docs/adr and STATUS.md "Open questions".
+# tract. (eframe, which brings wgpu, arrived with the Phase 2.0 spike, for `leoht-ui` only.) See docs/adr and STATUS.md "Open questions".
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

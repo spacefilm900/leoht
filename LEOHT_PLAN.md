@@ -73,7 +73,7 @@ Priority order and support level for the initial scanner + thumbnail + index. Ra
 
 #### Phase 2 sub-phases and acceptance criteria (accepted by Keith, 2026-12-01)
 
-*Added by the Phase 2 planning PR; the four bullets above are Keith's original text and are unchanged (the fifth, on ease of use, was added at his request on 2026-12-01 together with his decisions t70u to t74u: egui first and a native Swift UI later, a CI boundary check, and a periodic usability review). Detail, sizing, risks and the decisions Keith must make: [`docs/process/phase-2-plan.md`](docs/process/phase-2-plan.md). UI architecture: [ADR-0010](docs/adr/0010-ui-architecture.md) (Proposed). Test strategy: [`docs/process/phase-2-test-strategy.md`](docs/process/phase-2-test-strategy.md). Trials: [`docs/process/trials/gt-brw.md`](docs/process/trials/gt-brw.md).*
+*Added by the Phase 2 planning PR; the four bullets above are Keith's original text and are unchanged (the fifth, on ease of use, was added at his request on 2026-12-01 together with his decisions t70u to t74u: egui first and a native Swift UI later, a CI boundary check, and a periodic usability review). Detail, sizing, risks and the decisions Keith made: [`docs/process/phase-2-plan.md`](docs/process/phase-2-plan.md). UI architecture: [ADR-0010](docs/adr/0010-ui-architecture.md) (Accepted). Test strategy: [`docs/process/phase-2-test-strategy.md`](docs/process/phase-2-test-strategy.md). Trials: [`docs/process/trials/gt-brw.md`](docs/process/trials/gt-brw.md).*
 
 The first deliverable is an **early trial slice on Keith's own photos**, reached as soon as it honestly can be (about eleven PRs), and then built up in two more trials: a viewer, then keyboard and selection. Each trial follows T1 to T10 and ADR-0008: unsigned build plus the one-line `xattr` step, for Keith only, macOS 15 or later on Apple Silicon, originals never written. All UI work is clean-room (`CLEAN_ROOM.md`): behaviour comes from the requirements in `docs/spec/`, never from Picasa screenshots or assets.
 
@@ -186,8 +186,8 @@ The whole resolved tree (178 packages, including transitive ones) passes `cargo 
 
 | Library (version) | Role | Phase | Licence (source) | Commercial notes | Status |
 |---|---|---|---|---|---|
-| egui / eframe 0.37.0 | immediate-mode UI (`leoht-ui`) | 2 | MIT OR Apache-2.0 [C][R] | Fine. eframe 0.37 needs Rust 1.95, above the workspace MSRV of 1.91 (ADR-0010). | planned |
-| wgpu 30.0.2 | GPU acceleration | later | MIT OR Apache-2.0 [C] | Fine. | planned |
+| egui / eframe 0.37.0 | immediate-mode UI (`leoht-ui`) | 2 | MIT OR Apache-2.0 [C][R] | Fine, with one exception handled: its default bundled fonts (crate `epaint_default_fonts`) are OFL-1.1 AND Ubuntu-font-1.0, which the licence policy does not allow, so the `default_fonts` feature is off and macOS system fonts are used ([spike report](docs/process/spikes/2.0-ui-skeleton.md)). eframe 0.37 needs Rust 1.95, above the workspace MSRV of 1.91 (ADR-0010). | in use (Phase 2.0 spike PR; on `main` once merged) [M] |
+| wgpu 30.0.2 | GPU acceleration (today: through eframe's renderer) | 2 | MIT OR Apache-2.0 [C][M] | Fine. | in use via eframe (Phase 2.0 spike PR) |
 | egui_kittest 0.37.0 | headless UI tests and snapshot tests (dev only) | 2 | MIT OR Apache-2.0 [C] | Fine; test-only. | planned |
 | rfd 0.18.0 | native "choose a folder" dialog | 2 | MIT [C] | Fine. Needs Rust 1.92 or newer. | candidate |
 | moxcms 0.9.2 | pure-Rust colour conversion from a photo's profile to sRGB | 2 (spike) | BSD-3-Clause OR Apache-2.0 [C] | Fine if the spike picks it; `lcms2` (MIT) wraps a C library and is the fallback. Unverified in use. | candidate |
