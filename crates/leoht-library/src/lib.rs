@@ -14,6 +14,8 @@
 //! * [`Library::apply_changes`] brings the catalog up to date for just the paths
 //!   a file watcher reported, and `Library::watch` (feature `watch`) keeps it
 //!   current as files are added, changed, removed and renamed (FR-LIB-02).
+//! * [`ondemand::ThumbService`] makes the few thumbnails a window needs right now, in priority
+//!   order, cancellably and within the memory budget (ADR-0010).
 //! * [`Library::make_thumbnails`] fills the content-addressed thumbnail cache
 //!   (FR-LIB-07), and [`Library::verify`] compares the catalog with the disk
 //!   without changing either.
@@ -22,6 +24,7 @@ pub mod cache;
 mod changes;
 mod error;
 mod library;
+pub mod ondemand;
 mod scan;
 mod thumbs;
 mod verify;
