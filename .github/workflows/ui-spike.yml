@@ -9,6 +9,7 @@
 #     The macOS sandbox profile denies sockets to remote addresses only: a window may legitimately
 #     use local IPC, which the "no network at all" profile of the CLI test would also kill.
 # (macOS has no `timeout`; perl's alarm stops a hung window after 120 s.)
+# `|| code=$?` keeps a failing command from ending the script before the summary is written.
 # Each step is allowed to fail so the summary shows every answer; read the summary.
 name: UI spike (advisory)
 
@@ -53,19 +54,19 @@ jobs:
       - name: Smoke (one frame, no window)
         continue-on-error: true
         run: |
-          out=$(./target/release/leoht-ui --smoke 2>&1); code=$?
+          code=0; out=$(./target/release/leoht-ui --smoke 2>&1) || code=$?
           printf '### smoke\nexit %s: `%s`\n' "$code" "$out" | tee -a "$GITHUB_STEP_SUMMARY"
           exit $code
       - name: Window test (real window, about thirty frames, then close)
         continue-on-error: true
         run: |
-          out=$(perl -e 'alarm shift; exec @ARGV' 120 ./target/release/leoht-ui --window-test 2>&1); code=$?
+          code=0; out=$(perl -e 'alarm shift; exec @ARGV' 120 ./target/release/leoht-ui --window-test 2>&1) || code=$?
           printf '### window test\nexit %s: `%s`\n' "$code" "$out" | tee -a "$GITHUB_STEP_SUMMARY"
           exit $code
       - name: Window test with internet network access denied
         continue-on-error: true
         run: |
           profile='(version 1)(allow default)(deny network* (remote ip) (with send-signal SIGKILL))'
-          out=$(perl -e 'alarm shift; exec @ARGV' 120 /usr/bin/sandbox-exec -p "$profile" ./target/release/leoht-ui --window-test 2>&1); code=$?
+          code=0; out=$(perl -e 'alarm shift; exec @ARGV' 120 /usr/bin/sandbox-exec -p "$profile" ./target/release/leoht-ui --window-test 2>&1) || code=$?
           printf '### window test, remote network denied\nexit %s (137 means the sandbox killed it): `%s`\n' "$code" "$out" | tee -a "$GITHUB_STEP_SUMMARY"
           exit $code

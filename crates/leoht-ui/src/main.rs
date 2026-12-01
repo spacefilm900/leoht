@@ -20,6 +20,10 @@ fn main() -> ExitCode {
             .and_then(|s| s.parse::<u64>().ok())
             .unwrap_or(0);
         return match leoht_ui::run_window_test(std::time::Duration::from_secs(hold)) {
+            Ok(report) if !report.completed() => {
+                eprintln!("window test failed: closed after {} frames", report.frames);
+                ExitCode::FAILURE
+            }
             Ok(report) => {
                 let adapter = report.adapter.as_deref().unwrap_or("none (not wgpu)");
                 println!(
