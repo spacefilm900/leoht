@@ -48,7 +48,7 @@ G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes
 
 ## Open questions
 * HEIC metadata is now tested on real iPhone HEIC files (Keith's samples, downscaled; capture time, camera, size and the sideways flag are read correctly). CR3 is detection-only in Phase 1, and no real RAW file has been tested yet: ask Keith for two or three CR2/CR3 originals (the Canon 5D Mark IV shoots them).
-* **Known gap (FR-LIB-10):** a JPEG cut off inside its picture data is not reported as damaged: the decoder fills in the missing part and the thumbnail has a grey lower half. Pinned by an ignored test in `tests/gap_corpus.rs`; fix in Phase 1 follow-up.
+* **FR-LIB-10 truncated JPEGs, closed 2026-12-01:** a JPEG cut off anywhere (headers, picture data, even only its final end marker) is now marked damaged with the reason "truncated JPEG: the file ends before the picture data does". **Honest limit:** this is found when thumbnails are made (`leoht thumbs`, which the app runs right after a scan), not by `leoht scan` alone: checking every file's end at scan time would mean reading all of it, and the scan budget is metadata only. Cheaper scan-time heuristics (a tail check) would mislabel motion-photo files with a video after the picture, so none was added.
 * HEIC decoder: `heifer` vs `heic-rs` (Phase 1 spike; ADR-0004).
 * RAW approach given LGPL-2.1 Rust RAW crates and LibRaw's LGPL-2.1-or-CDDL-1.0 licence (ADR-0004, ADR-0005).
 * Commercial HEIC path: Apple system frameworks behind a `heic-system` feature vs the pure-Rust decoder (ADR-0005; include in the Phase 1 spike).
