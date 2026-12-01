@@ -5,6 +5,7 @@
 //! viewer arrive in later sub-phases; none of the view logic lives here (it goes in
 //! `leoht-ui-model`, which must never depend on egui).
 
+pub mod demo;
 mod window_test;
 
 pub use window_test::{WindowReport, run_window_test};

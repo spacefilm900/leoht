@@ -16,9 +16,14 @@ name = "leoht-ui"
 path = "src/main.rs"
 
 [dependencies]
+image.workspace = true # saves the window test's own screenshot as PNG
 # default-features off: no clipboard, no links (webbrowser), no system font loading, no web
 # screen reader. `x11` is needed only so winit builds on Linux CI; Leoht targets macOS first.
 eframe = { workspace = true, features = ["accesskit", "system_fonts", "wgpu", "x11"] }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+egui_kittest.workspace = true
+blake3.workspace = true

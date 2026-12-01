@@ -63,6 +63,75 @@ jobs:
           code=0; out=$(perl -e 'alarm shift; exec @ARGV' 120 ./target/release/leoht-ui --window-test 2>&1) || code=$?
           printf '### window test\nexit %s: `%s`\n' "$code" "$out" | tee -a "$GITHUB_STEP_SUMMARY"
           exit $code
+      - name: Window kept open for a screenshot (the window's own picture, and the screen as macOS shows it)
+        continue-on-error: true
+        run: |
+          mkdir -p spike-out
+          export LEOHT_UI_SCREENSHOT="$PWD/spike-out/window-framebuffer.png"
+          ./target/release/leoht-ui --window-test --hold-seconds 45 > spike-out/hold.txt 2>&1 &
+          pid=$!
+          sleep 3
+          # What macOS's accessibility interface (the one VoiceOver uses) reports for the window.
+          # Asked twice: the toolkit builds its tree when an assistive client first connects, so the
+          # second answer shows what a screen reader sees once it is attached. May be refused by the runner.
+          cat > spike-out/ax.applescript <<'APPLESCRIPT'
+          tell application "System Events"
+            tell process "leoht-ui"
+              set out to ""
+              repeat with e in (entire contents of window 1)
+                set r to ""
+                set t to ""
+                set d to ""
+                set v to ""
+                try
+                  set r to (value of attribute "AXRole" of e) as text
+                end try
+                try
+                  set t to (value of attribute "AXTitle" of e) as text
+                end try
+                try
+                  set d to (value of attribute "AXDescription" of e) as text
+                end try
+                try
+                  set v to (value of attribute "AXValue" of e) as text
+                end try
+                set out to out & r & " | title: " & t & " | description: " & d & " | value: " & v & linefeed
+              end repeat
+              return out
+            end tell
+          end tell
+          APPLESCRIPT
+          ax=0
+          for round in 1 2 3; do
+            echo "--- round $round" >> spike-out/accessibility.txt
+            perl -e 'alarm shift; exec @ARGV' 30 osascript spike-out/ax.applescript >> spike-out/accessibility.txt 2>&1 || ax=$?
+            sleep 2
+          done
+          code=0; screencapture -x spike-out/screen.png || code=$?
+          wait $pid || true
+          {
+            echo "### screenshot (screencapture exit $code)"
+            echo '```'
+            cat spike-out/hold.txt
+            ls -l spike-out
+            echo "-- display, as macOS reports it"
+            system_profiler SPDisplaysDataType 2>&1 | head -30
+            echo "-- accessibility tree via System Events (osascript exit $ax)"
+            head -c 4000 spike-out/accessibility.txt
+            echo
+            echo "-- colour profile of the screen capture"
+            sips -g profile -g space -g pixelWidth -g pixelHeight spike-out/screen.png 2>&1
+            echo "-- colour profile of the window's own picture (expected: none)"
+            sips -g profile -g space spike-out/window-framebuffer.png 2>&1
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: window-screenshots-macos
+          path: spike-out/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Window test with internet network access denied
         continue-on-error: true
         run: |
@@ -70,3 +139,46 @@ jobs:
           code=0; out=$(perl -e 'alarm shift; exec @ARGV' 120 /usr/bin/sandbox-exec -p "$profile" ./target/release/leoht-ui --window-test 2>&1) || code=$?
           printf '### window test, remote network denied\nexit %s (137 means the sandbox killed it): `%s`\n' "$code" "$out" | tee -a "$GITHUB_STEP_SUMMARY"
           exit $code
+
+  # Is a rendered picture byte-identical between runs, and between the CI Mac and Linux?
+  # The test prints one `SNAPSHOT <name> <size> <hash>` line per picture; compare the lines.
+  snapshots:
+    name: snapshots on ${{ matrix.os }} (advisory)
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain
+        run: rustup toolchain install
+      - name: Software Vulkan and OpenGL (Linux only)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mesa-vulkan-drivers libgl1-mesa-dri libvulkan1
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the snapshot test once
+        run: cargo test -p leoht-ui --test spike_snapshots --no-run
+      - name: Run it three times in separate processes
+        continue-on-error: true
+        run: |
+          {
+            echo "## snapshots on ${{ matrix.os }}"
+            for run in 1 2 3; do
+              code=0; out=$(cargo test -p leoht-ui --test spike_snapshots -- --ignored --nocapture 2>&1) || code=$?
+              echo "### run $run (exit $code)"
+              echo '```'
+              echo "$out" | grep -E "^SNAPSHOT|panicked|No adapter|rendering needs|error" | head -20
+              echo '```'
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: snapshots-${{ matrix.os }}
+          path: target/spike-snapshots/
+          if-no-files-found: ignore
+          retention-days: 14

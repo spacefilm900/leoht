@@ -1,5 +1,6 @@
 //! `leoht-ui`: opens the Leoht window. With `--smoke` it runs one frame without a window and exits;
-//! with `--window-test` it opens the real window for about thirty frames and closes it.
+//! with `--window-test` it opens the real window for about thirty frames and closes it
+//! (`--hold-seconds N` keeps it open at least N seconds, for a screenshot).
 
 // A binary may print; the workspace print lints target library code.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
@@ -13,7 +14,20 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if std::env::args().any(|a| a == "--window-test") {
-        return match leoht_ui::run_window_test() {
+        // Absent means no extra hold; present but unparsable is an error, not a silent zero
+        // (a CI step that expects a long hold would otherwise screenshot a closed window).
+        let args: Vec<String> = std::env::args().collect();
+        let hold = match args.iter().position(|a| a == "--hold-seconds") {
+            None => 0,
+            Some(at) => {
+                let Some(Ok(seconds)) = args.get(at + 1).map(|v| v.parse::<u64>()) else {
+                    eprintln!("--hold-seconds needs a whole number of seconds after it");
+                    return ExitCode::FAILURE;
+                };
+                seconds
+            }
+        };
+        return match leoht_ui::run_window_test(std::time::Duration::from_secs(hold)) {
             Ok(report) if !report.completed() => {
                 eprintln!("window test failed: closed after {} frames", report.frames);
                 ExitCode::FAILURE
