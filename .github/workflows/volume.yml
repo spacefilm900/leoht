@@ -3,8 +3,8 @@
 # Generates deterministic 1k and 10k synthetic libraries and measures cold scan
 # (OS page cache dropped first), first 500 photos visible during the scan, warm
 # start, rescans, rebuild and thumbnails against the FR-FND-07 budgets and the
-# recorded baselines in perf/baselines.json (>25% slower than baseline, beyond a
-# 100 ms noise floor, fails). Also records peak memory of the CLI on the 10k
+# recorded baselines in perf/baselines.json (the median of several runs, see perf/README.md:
+# more than 25% and 100 ms slower than baseline, and slower than the slowest recorded run, fails). Also records peak memory of the CLI on the 10k
 # library and quick criterion benchmarks. Results are in the job summary and
 # the `volume-<os>` artifact.
 #

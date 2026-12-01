@@ -1,51 +1,224 @@
 {
-  "rule": "FR-FND-07: a metric more than 25% slower than its baseline fails the volume check, unless the difference is under 100 ms (noise floor). Baselines are recorded from CI runs of volume.yml; changing them is a reviewed PR that links the run.",
+  "method": "Each platform's baseline is the median of the Volume runs listed under source.runs (at least 5; raw numbers in perf/samples/<platform>/<run>.json, min and max in 'spread'). Runs are CI runs on main (push and nightly) of the same synthetic library. To re-record: add a run's numbers to perf/samples/, run `cargo xtask record-baselines`, commit both; a unit test fails if baselines.json is not what the samples give. Re-record after any change that is meant to move a number (for example thumbnails after the reduced JPEG decode), not to hide a regression.",
   "platforms": {
     "macos-15": {
       "1000": {
-        "cold_scan": 413.4,
-        "first_500_visible": 294.9,
-        "rebuild": 27.2,
-        "rescan_10_changed": 4.9,
-        "rescan_no_change": 3.9,
-        "thumbnails": 4954.8,
-        "warm_start": 1.6
+        "cold_scan": 341.8,
+        "first_500_visible": 181.8,
+        "rebuild": 26.6,
+        "rescan_10_changed": 5.2,
+        "rescan_no_change": 6.4,
+        "thumbnails": 3122.8,
+        "warm_start": 1.7
       },
       "10000": {
-        "cold_scan": 5151.1,
-        "first_500_visible": 715.4,
-        "rebuild": 448.5,
-        "rescan_10_changed": 41.2,
-        "rescan_no_change": 100.2,
-        "thumbnails": 28029.1,
-        "warm_start": 21.9
+        "cold_scan": 2766.7,
+        "first_500_visible": 254.1,
+        "rebuild": 271.7,
+        "rescan_10_changed": 36.2,
+        "rescan_no_change": 56.1,
+        "thumbnails": 28293.4,
+        "warm_start": 14.4
       }
     },
     "ubuntu": {
       "1000": {
-        "cold_scan": 236.2,
-        "first_500_visible": 122.6,
-        "rebuild": 20.5,
-        "rescan_10_changed": 4.7,
-        "rescan_no_change": 4.3,
-        "thumbnails": 3018.6,
-        "warm_start": 1.5
+        "cold_scan": 188.6,
+        "first_500_visible": 97.0,
+        "rebuild": 13.6,
+        "rescan_10_changed": 3.1,
+        "rescan_no_change": 3.1,
+        "thumbnails": 2497.8,
+        "warm_start": 1.2
       },
       "10000": {
-        "cold_scan": 2497.7,
-        "first_500_visible": 143.1,
-        "rebuild": 213.2,
-        "rescan_10_changed": 42.3,
-        "rescan_no_change": 41.6,
-        "thumbnails": 30199.0,
-        "warm_start": 16.6
+        "cold_scan": 1884.3,
+        "first_500_visible": 102.2,
+        "rebuild": 156.9,
+        "rescan_10_changed": 31.4,
+        "rescan_no_change": 31.4,
+        "thumbnails": 24696.1,
+        "warm_start": 12.4
       }
     }
   },
+  "rule": "FR-FND-07: a metric fails the volume check when it is more than 25% slower than its baseline, unless the difference is under 100 ms (noise floor), unless it is no slower than the slowest of the runs the baseline was taken from ('spread'; when a baseline has no spread, that last exception does not apply). Baselines are recorded from CI runs of volume.yml; changing them is a reviewed PR that links the runs.",
   "source": {
-    "run": "https://github.com/spacefilm900/leoht/actions/runs/46125712164",
-    "commit": "672ac59 (PR #6 before rebase; the measured code is unchanged by the rebase)",
-    "recorded": "2026-11-28",
-    "note": "One run per platform on GitHub-hosted runners (macos-15: aarch64, 3 CPUs; ubuntu-latest: x86_64, 4 CPUs). Synthetic library: 640x480 JPEGs, much smaller than real camera files."
+    "note": "GitHub-hosted runners (macos-15: aarch64, 3 CPUs; ubuntu-latest: x86_64, 4 CPUs). Synthetic library: 640x480 JPEGs, much smaller than real camera files. Runs are from commits dfd8c19 to 5f28e0e; thumbnails are measured with the full zune decode, before the reduced decode of PR #14, so the thumbnails baseline is expected to be re-recorded after that PR merges.",
+    "recorded": "2026-12-01",
+    "runs": {
+      "macos-15": [
+        "https://github.com/spacefilm900/leoht/actions/runs/46151840306",
+        "https://github.com/spacefilm900/leoht/actions/runs/46259845891",
+        "https://github.com/spacefilm900/leoht/actions/runs/46431359778",
+        "https://github.com/spacefilm900/leoht/actions/runs/46504288247",
+        "https://github.com/spacefilm900/leoht/actions/runs/46508050584",
+        "https://github.com/spacefilm900/leoht/actions/runs/46516031048",
+        "https://github.com/spacefilm900/leoht/actions/runs/46536792701"
+      ],
+      "ubuntu": [
+        "https://github.com/spacefilm900/leoht/actions/runs/46151840306",
+        "https://github.com/spacefilm900/leoht/actions/runs/46259845891",
+        "https://github.com/spacefilm900/leoht/actions/runs/46431359778",
+        "https://github.com/spacefilm900/leoht/actions/runs/46504288247",
+        "https://github.com/spacefilm900/leoht/actions/runs/46508050584",
+        "https://github.com/spacefilm900/leoht/actions/runs/46516031048",
+        "https://github.com/spacefilm900/leoht/actions/runs/46536792701"
+      ]
+    }
+  },
+  "spread": {
+    "macos-15": {
+      "1000": {
+        "cold_scan": {
+          "max": 1001.4,
+          "min": 261.8,
+          "samples": 7
+        },
+        "first_500_visible": {
+          "max": 814.8,
+          "min": 135.4,
+          "samples": 7
+        },
+        "rebuild": {
+          "max": 37.4,
+          "min": 22.4,
+          "samples": 7
+        },
+        "rescan_10_changed": {
+          "max": 8.3,
+          "min": 3.8,
+          "samples": 7
+        },
+        "rescan_no_change": {
+          "max": 7.4,
+          "min": 3.4,
+          "samples": 7
+        },
+        "thumbnails": {
+          "max": 3700.1,
+          "min": 2467.2,
+          "samples": 7
+        },
+        "warm_start": {
+          "max": 3.5,
+          "min": 1.2,
+          "samples": 7
+        }
+      },
+      "10000": {
+        "cold_scan": {
+          "max": 4223.0,
+          "min": 2050.7,
+          "samples": 7
+        },
+        "first_500_visible": {
+          "max": 573.9,
+          "min": 151.4,
+          "samples": 7
+        },
+        "rebuild": {
+          "max": 328.6,
+          "min": 214.6,
+          "samples": 7
+        },
+        "rescan_10_changed": {
+          "max": 43.5,
+          "min": 32.9,
+          "samples": 7
+        },
+        "rescan_no_change": {
+          "max": 80.5,
+          "min": 38.0,
+          "samples": 7
+        },
+        "thumbnails": {
+          "max": 33235.0,
+          "min": 21325.6,
+          "samples": 7
+        },
+        "warm_start": {
+          "max": 18.7,
+          "min": 10.3,
+          "samples": 7
+        }
+      }
+    },
+    "ubuntu": {
+      "1000": {
+        "cold_scan": {
+          "max": 245.1,
+          "min": 73.8,
+          "samples": 7
+        },
+        "first_500_visible": {
+          "max": 127.9,
+          "min": 41.7,
+          "samples": 7
+        },
+        "rebuild": {
+          "max": 22.9,
+          "min": 11.2,
+          "samples": 7
+        },
+        "rescan_10_changed": {
+          "max": 4.8,
+          "min": 2.3,
+          "samples": 7
+        },
+        "rescan_no_change": {
+          "max": 4.5,
+          "min": 2.3,
+          "samples": 7
+        },
+        "thumbnails": {
+          "max": 3221.5,
+          "min": 1737.4,
+          "samples": 7
+        },
+        "warm_start": {
+          "max": 1.5,
+          "min": 0.9,
+          "samples": 7
+        }
+      },
+      "10000": {
+        "cold_scan": {
+          "max": 2390.4,
+          "min": 860.5,
+          "samples": 7
+        },
+        "first_500_visible": {
+          "max": 122.6,
+          "min": 46.5,
+          "samples": 7
+        },
+        "rebuild": {
+          "max": 240.4,
+          "min": 121.1,
+          "samples": 7
+        },
+        "rescan_10_changed": {
+          "max": 44.4,
+          "min": 21.2,
+          "samples": 7
+        },
+        "rescan_no_change": {
+          "max": 44.9,
+          "min": 23.2,
+          "samples": 7
+        },
+        "thumbnails": {
+          "max": 31941.3,
+          "min": 18055.3,
+          "samples": 7
+        },
+        "warm_start": {
+          "max": 16.6,
+          "min": 9.7,
+          "samples": 7
+        }
+      }
+    }
   }
 }

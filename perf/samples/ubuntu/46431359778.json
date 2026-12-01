@@ -1,0 +1,27 @@
+{
+  "run": "https://github.com/spacefilm900/leoht/actions/runs/46431359778",
+  "commit": "dfd8c19",
+  "event": "schedule",
+  "date": "2026-11-30",
+  "cpus": 4,
+  "metrics_ms": {
+    "1000": {
+      "cold_scan": 102.3,
+      "first_500_visible": 51.7,
+      "rebuild": 11.2,
+      "rescan_10_changed": 2.3,
+      "rescan_no_change": 2.3,
+      "thumbnails": 2471.3,
+      "warm_start": 1.1
+    },
+    "10000": {
+      "cold_scan": 951.2,
+      "first_500_visible": 51.5,
+      "rebuild": 121.1,
+      "rescan_10_changed": 21.2,
+      "rescan_no_change": 23.2,
+      "thumbnails": 24563.3,
+      "warm_start": 11.9
+    }
+  }
+}

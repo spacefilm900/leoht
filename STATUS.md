@@ -63,7 +63,15 @@ G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes
 * Residual name risk: G0a is cleared for "Leoht" as a working name only. Two small non-software uses were found; a commercial/paid release still needs the G-commercial lawyer review (ADR-0005).
 
 ## Metrics (filled in from Phase 1)
-First baselines (`perf/baselines.json`) from `Volume` run [46125712164](https://github.com/spacefilm900/leoht/actions/runs/46125712164),
+**Baselines re-recorded 2026-12-01** (`perf/baselines.json`): the median of seven `main` Volume runs per platform (2026-11-28 to 11-30,
+raw runs in `perf/samples/`, method in `perf/README.md`, derived by `cargo xtask record-baselines`). macos-15 medians, 1k / 10k, ms: cold scan 342 / 2 767,
+first 500 visible 182 / 254, warm start 2 / 14, rescan 6 / 56, rebuild 27 / 272, thumbnails 3 123 / 28 293 (ubuntu: 189 / 1 884, 97 / 102, 1 / 12, 3 / 31, 14 / 157,
+2 498 / 24 696). The noise is large: macos-15 cold scan at 1k ranged 262 to 1 001 ms and at 10k 2 051 to 4 223 ms across runs of unchanged code. **Finding:** with
+the median alone and the old rule (25% and 100 ms), 4 of the 7 recorded macos-15 runs would have failed on unchanged code (the first baseline, one run, failed 1 of 7). The
+regression rule now also requires the run to be slower than the slowest recorded run. Volume stays advisory; making it required needs
+more runs and a decision from Keith. The first fresh run after recording still failed three checks on two platforms (runner noise): see the narrative. The thumbnails baseline predates the reduced JPEG decode (PR #14, now merged): see the proposal to re-record it in the post-merge note.
+
+First baselines (superseded by the above) from `Volume` run [46125712164](https://github.com/spacefilm900/leoht/actions/runs/46125712164),
 2026-11-28, on a **synthetic** library (640×480 JPEGs of about 20 KB; real camera JPEGs are 150–750× larger and RAW files more, so treat
 these as a floor, not a forecast). Milliseconds, macos-15 / ubuntu; every FR-FND-07 budget is met.
 

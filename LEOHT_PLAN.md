@@ -195,3 +195,4 @@ The whole resolved tree (178 packages, including transitive ones) passes `cargo 
 - 2026-11-27: Keith's review decisions applied to the functional specification (SQ-1 no HEIC in trial builds, SQ-2 performance targets accepted as starting points, SQ-4 rating model 0 to 5 stars plus reject, SQ-5 macOS 15 and Apple Silicon only, SQ-6 sample photos supplied by Keith). Plan text above is unchanged.
 - 2026-12-01: Appendix A.1 gains `jpeg-decoder` (thumbnail memory fix, ADR-0009). Keith's plan text above is otherwise unchanged.
 - 2026-12-01: FR-LIB-10 (truncated JPEGs are damaged) closed in code and tests; plan text unchanged. The limit (detected at thumbnail time, not at scan time) is recorded in `STATUS.md`.
+- 2026-12-01: Volume performance baselines re-recorded as medians of seven CI runs per platform with a documented method (`perf/README.md`); the performance targets in the plan are unchanged and Volume stays advisory.
