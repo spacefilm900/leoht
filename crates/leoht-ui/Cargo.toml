@@ -1,0 +1,24 @@
+[package]
+name = "leoht-ui"
+description = "The first graphical front end for Leoht (egui; ADR-0010). Phase 2.0 skeleton: opens a window."
+version.workspace = true
+edition.workspace = true
+# eframe 0.37 needs Rust 1.95, above the workspace MSRV of 1.91 that the engine crates promise
+# (ADR-0010). Only this crate carries the higher floor; the engine crates must never depend on it.
+rust-version = "1.95"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "leoht-ui"
+path = "src/main.rs"
+
+[dependencies]
+# default-features off: no clipboard, no links (webbrowser), no system font loading, no web
+# screen reader. `x11` is needed only so winit builds on Linux CI; Leoht targets macOS first.
+eframe = { workspace = true, features = ["accesskit", "system_fonts", "wgpu", "x11"] }
+
+[lints]
+workspace = true
