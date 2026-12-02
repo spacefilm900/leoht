@@ -11,7 +11,7 @@
 ## Roles
 * **Leoht Master** — plans, writes task briefs, dispatches, integrates, keeps `STATUS.md` and the narratives current.
 * **Worker agents** — implement one task each on a branch and open a PR.
-* **CodeRabbit** — automated review on every PR against `.coderabbit.yaml`, including stacked PRs whose base is not `main` (`reviews.auto_review.base_branches: [".*"]`).
+* **CodeRabbit** — automated review on every PR against `.coderabbit.yaml`, including stacked PRs whose base is not `main` (`reviews.auto_review.base_branches: [".*"]`). Automatic reviews skip drafts and PRs whose title contains `WIP` or `DO NOT REVIEW`.
 * **Keith Haviland** — owner; approves gates, ADRs, legal and naming decisions.
 
 ## Loop for one task
