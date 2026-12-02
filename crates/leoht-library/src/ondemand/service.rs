@@ -86,13 +86,21 @@ impl ThumbService {
             alive: AtomicUsize::new(0),
         });
         let handles = (0..workers)
-            .map(|_| {
+            .filter_map(|n| {
                 let shared = Arc::clone(&shared);
                 shared.alive.fetch_add(1, Ordering::SeqCst);
-                std::thread::spawn(move || {
-                    worker(&shared);
-                    shared.alive.fetch_sub(1, Ordering::SeqCst);
-                })
+                let counted = Arc::clone(&shared);
+                let started = std::thread::Builder::new()
+                    .name(format!("leoht-thumb-{n}"))
+                    .spawn(move || {
+                        worker(&shared);
+                        shared.alive.fetch_sub(1, Ordering::SeqCst);
+                    });
+                // A thread the system would not start: the pool is one worker smaller.
+                if started.is_err() {
+                    counted.alive.fetch_sub(1, Ordering::SeqCst);
+                }
+                started.ok()
             })
             .collect();
         Self { shared, handles }

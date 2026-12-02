@@ -6,6 +6,11 @@ use leoht_ui_model::ErrorKind;
 
 /// The error-table kind for an engine failure while opening or looking through a folder.
 #[must_use]
+#[allow(
+    unreachable_patterns,
+    clippy::match_wildcard_for_single_variants,
+    reason = "which variants remain depends on the library's `watch` feature"
+)]
 pub fn error_kind(error: &LibraryError) -> ErrorKind {
     match error {
         LibraryError::Scan(ScanError::NotADirectory(_)) => ErrorKind::FolderMissing,
@@ -14,13 +19,13 @@ pub fn error_kind(error: &LibraryError) -> ErrorKind {
             std::io::ErrorKind::PermissionDenied => ErrorKind::FolderNotReadable,
             _ => ErrorKind::ScanFailed,
         },
-        LibraryError::Scan(ScanError::Config { .. }) => ErrorKind::ScanFailed,
         LibraryError::Catalog(_)
         | LibraryError::Cache { .. }
         | LibraryError::NoCacheDir
         | LibraryError::CacheInsideLibrary { .. } => ErrorKind::WorkspaceUnavailable,
-        #[cfg(feature = "watch")]
-        LibraryError::Watch(_) => ErrorKind::ScanFailed,
+        // The file watcher's failure exists only when `leoht-library` is built with its `watch`
+        // feature, which another crate in the workspace may switch on.
+        _ => ErrorKind::ScanFailed,
     }
 }
 
@@ -41,10 +46,22 @@ mod tests {
     fn each_engine_failure_maps_to_a_plain_error_kind() {
         let gone = LibraryError::Scan(ScanError::NotADirectory(Utf8PathBuf::from("x")));
         assert_eq!(error_kind(&gone), ErrorKind::FolderMissing);
-        assert_eq!(error_kind(&io(std::io::ErrorKind::NotFound)), ErrorKind::FolderMissing);
-        assert_eq!(error_kind(&io(std::io::ErrorKind::PermissionDenied)), ErrorKind::FolderNotReadable);
-        assert_eq!(error_kind(&io(std::io::ErrorKind::TimedOut)), ErrorKind::ScanFailed);
-        assert_eq!(error_kind(&LibraryError::NoCacheDir), ErrorKind::WorkspaceUnavailable);
+        assert_eq!(
+            error_kind(&io(std::io::ErrorKind::NotFound)),
+            ErrorKind::FolderMissing
+        );
+        assert_eq!(
+            error_kind(&io(std::io::ErrorKind::PermissionDenied)),
+            ErrorKind::FolderNotReadable
+        );
+        assert_eq!(
+            error_kind(&io(std::io::ErrorKind::TimedOut)),
+            ErrorKind::ScanFailed
+        );
+        assert_eq!(
+            error_kind(&LibraryError::NoCacheDir),
+            ErrorKind::WorkspaceUnavailable
+        );
         let inside = LibraryError::CacheInsideLibrary {
             cache: Utf8PathBuf::from("a"),
             library: Utf8PathBuf::from("b"),
