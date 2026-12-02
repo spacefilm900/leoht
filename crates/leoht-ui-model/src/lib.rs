@@ -14,7 +14,8 @@
 //! * [`grid`]: grid layout arithmetic, with no drawing (FR-BRW-02).
 //! * [`source`]: the [`BrowseSource`] trait the UI reads photos through, and a fake for tests.
 //!
-//! The folder-tree model follows in its own step (`docs/process/phase-2-plan.md`, PR 6).
+//! * [`tree`]: the folder tree, its counts and order, what is open and selected, and the keys
+//!   that move through it, with changes applied in place (ADR-0010 section 5, FR-BRW-01).
 
 pub mod actions;
 pub mod empty_states;
@@ -25,6 +26,7 @@ pub mod prefs;
 pub mod sort;
 pub mod source;
 pub mod strings;
+pub mod tree;
 
 pub use actions::{Action, ActionInfo, Menu, Route, Scope};
 pub use errors::{ErrorInfo, ErrorKind};
@@ -32,3 +34,4 @@ pub use keys::{Key, KeyName};
 pub use sort::{Sort, SortKey};
 pub use source::{BrowseSource, FolderEntry, PhotoEntry, SourceError};
 pub use strings::Str;
+pub use tree::{FolderStat, FolderTree, TreeDelta, TreeEffect, TreeView};
