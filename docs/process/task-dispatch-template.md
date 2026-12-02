@@ -25,6 +25,7 @@ Copy into a GitHub Issue (label `task`). One task = one PR.
 
 ### Constraints
 Clean-room (CLEAN_ROOM.md); ADR-0003 standards; files < 300 lines; no unwrap in lib code.
+Follow `docs/process/agent-practices/` (verification before completion, systematic debugging, and test-driven development as adapted there).
 
 ### Stop and open a `human-gate` issue if
 - A licence, patent, naming or legal question comes up
