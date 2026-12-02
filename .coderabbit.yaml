@@ -91,7 +91,10 @@ reviews:
     enabled: true
     drafts: false
     auto_incremental_review: true
-    base_branches: ["main"]
+    # Regex patterns, added to the default branch. ".*" reviews PRs into every
+    # base, including stacked Phase 2 branches whose base is not main
+    # (https://docs.coderabbit.ai/reference/configuration).
+    base_branches: [".*"]
     ignore_title_keywords: ["WIP", "DO NOT REVIEW"]
 
   tools:
