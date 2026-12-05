@@ -1,0 +1,26 @@
+[package]
+name = "leoht-backend"
+description = "The threads behind a Leoht window: one writer that owns the library, one reader, and the thumbnail workers, talking to a front end in plain messages (ADR-0010)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+leoht-core.workspace = true
+leoht-catalog.workspace = true
+leoht-scan.workspace = true
+leoht-library.workspace = true
+leoht-ui-model = { path = "../leoht-ui-model" }
+camino.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+leoht-testkit.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
