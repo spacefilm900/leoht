@@ -13,7 +13,7 @@ when it is ready. Architecture: [ADR-0010](../../adr/0010-ui-architecture.md). R
   `xattr -dr com.apple.quarantine ~/Downloads/leoht-trial && open ~/Downloads/leoht-trial/Leoht.app` (assumes the folder is in Downloads; the README gives the drag-the-folder variant, as Gt-LIB did).
 * **Photos (T3):** the first window has two buttons: **Choose a folder...** (a normal Mac folder dialog, for his own photos) and **Try the sample photos** (bundled: generated JPEG and PNG, two damaged on purpose, no real photo, no HEIC). Either way a first result is on screen within 5 minutes of starting the download (T8).
 * **Originals never modified (T5):** the app opens photos read-only and writes nothing beside them. It records size and modification time of every file in
-  the folder Keith chooses when it opens it and compares when it quits, and reports it as "sizes and modification times unchanged" (a metadata check, not a content check; a content hash of the whole folder would slow opening and quitting); **Help > Copy trial details** shows that result next to the version and the system details (T7). For the samples, CI also compares byte hashes before and after.
+  the folder Keith chooses when it first opens it and compares when he asks for **Copy trial details** (so the check covers every run since the first), and reports it as "sizes and modification times unchanged" (a metadata check, not a content check; a content hash of the whole folder would slow opening and quitting); **Help > Copy trial details** shows that result next to the version and the system details (T7). For the samples, CI also compares byte hashes before and after.
 * **Safe to throw away (T9):** the cache and the preferences live in a `data/` folder inside `leoht-trial/`; deleting `leoht-trial/` removes everything the app made. macOS may also keep a "saved window state" file for the app; the checklist gives the one line that removes it, and the rehearsal checks whether it appears.
 * **Flagged (T10):** the `trial` cargo feature adds the welcome buttons for samples, "Copy trial details" and the before/after check; a normal build shows none of it.
 * **HEIC:** trial builds do not decode HEIC (SQ-1, ADR-0004, CI-enforced), so iPhone photos in his folder appear as a tile that says "not supported in this trial" with the format. That is a deliberate, visible limit, not a bug (accepted by Keith, 2026-12-01).
@@ -24,7 +24,7 @@ when it is ready. Architecture: [ADR-0010](../../adr/0010-ui-architecture.md). R
 * **Clean-room:** screens are designed from the requirement text only; no Picasa screenshots, icons or wording.
 
 ## Trial 1: Gt-BRW-1, folder tree and thumbnail grid on Keith's own photos
-**Built in sub-phase 2.2** (after spikes and the thin engine, about eleven PRs from now). Requirements it exercises: FR-BRW-01, -02, -08, -10;
+**Built in sub-phase 2.2** (Slice A, PRs 7 to 11). **Status (2026-12-05): built and rehearsed; the filled-in checklist is [`gt-brw-1-checklist.md`](gt-brw-1-checklist.md)**, which supersedes the draft list below (it adds the colour check against Preview, the fallback to the samples, and a note for the leftover `leoht-trial` folder from Gt-LIB-1). Requirements it exercises: FR-BRW-01, -02, -08, -10;
 FR-FND-01, -07 (feel), -08, -12 checked.
 
 **What it is:** a window with the folder tree on the left (mirroring the folders on disk, empty ones hidden, sortable by name, date or size, expand and collapse with arrow keys) and a
