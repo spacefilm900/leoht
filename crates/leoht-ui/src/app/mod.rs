@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui;
 use leoht_ui_model::empty_states::EmptyState;
 use leoht_ui_model::prefs::Preferences;
+use leoht_ui_model::strings::{scan_done_status, scan_running_status};
 use leoht_ui_model::{Action, ErrorKind, Scope, Str};
 
 mod grid;
@@ -34,6 +35,17 @@ pub struct StartOptions {
     pub fresh: bool,
 }
 
+/// Whether a row of the folder list or a tile of the grid held the keyboard focus when the
+/// last frame was drawn.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum FocusWas {
+    /// Neither (another control, or nothing).
+    #[default]
+    NotInOurLists,
+    /// A folder row or a grid tile.
+    InOurLists,
+}
+
 /// The application state.
 #[derive(Default)]
 #[allow(
@@ -46,6 +58,10 @@ pub struct LeohtApp {
     saved: Option<String>,
     link: Option<Link>,
     session: Option<Session>,
+    /// Writes the preferences in the order they changed, off the drawing thread.
+    saver: Option<system::PrefsSaver>,
+    /// Where the keyboard focus was last frame, as far as the folder list and grid are concerned.
+    focus_was: FocusWas,
     show_shortcuts: bool,
     scroll_tree: bool,
     choose_folder: bool,
@@ -100,23 +116,42 @@ impl LeohtApp {
         &self.prefs
     }
 
-    /// Opens `folder`: a new session (and the backend, the first time).
+    /// Opens `folder`: a new session (and the backend, the first time). A folder or working
+    /// folder whose path is not UTF-8 is never passed on altered: it gets the error screen.
     pub fn open(&mut self, ctx: &egui::Context, folder: &Path) {
+        // Larger than every opening and generation so far, so nothing meant for the folder
+        // left behind can match the new one.
+        let opening = self.session.as_ref().map_or(1, |s| s.generation() + 1);
+        let cache = self.places.as_ref().and_then(|p| p.cache_dir.as_deref());
+        let (Some(root), Some(cache)) = (
+            folder.to_str(),
+            cache.map_or(Some(None), |c| c.to_str().map(Some)),
+        ) else {
+            let kind = if folder.to_str().is_none() {
+                ErrorKind::FolderNotReadable
+            } else {
+                ErrorKind::WorkspaceUnavailable
+            };
+            self.session = Some(Session::not_opened(kind, opening));
+            return;
+        };
         self.trial_folder_opened(folder);
         let link = self.link.get_or_insert_with(|| Link::start(ctx));
-        let root = folder.to_string_lossy().into_owned();
-        let remembered = (self.prefs.last_folder.as_deref() == Some(root.as_str()))
+        let remembered = (self.prefs.last_folder.as_deref() == Some(root))
             .then(|| self.prefs.selected_folder.clone())
             .flatten();
-        let cache = self
-            .places
-            .as_ref()
-            .and_then(|p| p.cache_dir.as_ref())
-            .map(|d| d.to_string_lossy().into_owned());
-        let (session, command) = Session::open(&root, cache, self.prefs.sort, remembered);
+        // The folder to come back to is known now, even before the list arrives.
+        self.prefs.selected_folder.clone_from(&remembered);
+        let (session, command) = Session::open(
+            root,
+            cache.map(str::to_owned),
+            self.prefs.sort,
+            remembered,
+            opening,
+        );
         link.send([command]);
         self.session = Some(session);
-        self.prefs.last_folder = Some(root);
+        self.prefs.last_folder = Some(root.to_owned());
         self.remember();
     }
 
@@ -150,8 +185,8 @@ impl LeohtApp {
         self.places.as_ref()?.samples_dir.as_deref()
     }
 
-    /// Which part of the window has the keyboard.
-    fn focus(&self) -> Scope {
+    /// Which of Leoht's own areas has the keyboard: the grid or the folder list.
+    fn area(&self) -> Scope {
         if self.session.as_ref().and_then(Session::tree).is_none() {
             Scope::Everywhere
         } else if self.grid_focused {
@@ -161,10 +196,22 @@ impl LeohtApp {
         }
     }
 
+    /// Which keys this frame's presses mean: the area's, unless another control (the sort
+    /// menu, a button) holds the focus, which then gets its own keys.
+    fn focus(&self, ctx: &egui::Context) -> Scope {
+        let other_control = ctx.memory(egui::Memory::focused).is_some()
+            && self.focus_was == FocusWas::NotInOurLists;
+        if other_control {
+            Scope::Everywhere
+        } else {
+            self.area()
+        }
+    }
+
     /// Which part of the window has the keyboard, for tests and the walkthrough.
     #[must_use]
     pub fn focused(&self) -> Scope {
-        self.focus()
+        self.area()
     }
 
     /// The selected photo in the grid.
@@ -229,7 +276,7 @@ impl LeohtApp {
             Action::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Action::RevealInFinder => {
                 if let Some(path) = self.reveal_target() {
-                    system::show_in_finder(&path);
+                    system::show_in_finder(path.as_std_path());
                 }
             }
             Action::ShowShortcuts => self.show_shortcuts = !self.show_shortcuts,
@@ -259,7 +306,9 @@ impl LeohtApp {
                     | ErrorKind::WorkspaceUnavailable
             )
         ) || session.tree().is_none();
-        if reopen {
+        if session.root().is_empty() {
+            self.choose_folder = system::has_folder_dialog();
+        } else if reopen {
             let root = PathBuf::from(session.root());
             self.open(ctx, &root);
         } else if let Some(link) = &self.link {
@@ -285,7 +334,7 @@ impl LeohtApp {
                 TreeInput::Menu(path, Action::RevealInFinder) => {
                     link.send(session.select(&path));
                     if let Some(on_disk) = session.selected_on_disk() {
-                        system::show_in_finder(&on_disk);
+                        system::show_in_finder(on_disk.as_std_path());
                     }
                 }
                 TreeInput::Menu(..) => {}
@@ -296,16 +345,24 @@ impl LeohtApp {
 
     /// Saves the preferences if they changed.
     fn remember(&mut self) {
-        if let Some(session) = &self.session {
-            self.prefs.selected_folder =
-                session.tree().and_then(|t| t.selected()).map(str::to_owned);
+        // While the remembered folder is still to come, it stays the one to come back to.
+        if let Some(session) = self.session.as_ref().filter(|s| !s.root().is_empty()) {
+            self.prefs.selected_folder = session
+                .pending_selection()
+                .or_else(|| session.tree().and_then(|t| t.selected()))
+                .map(str::to_owned);
         }
         let text = self.prefs.to_json();
         if self.saved.as_deref() == Some(text.as_str()) {
             return;
         }
         if let Some(file) = self.places.as_ref().and_then(Places::prefs_file) {
-            let _ = system::save_in_background(file, text.clone());
+            if self.saver.is_none() {
+                self.saver = system::PrefsSaver::start();
+            }
+            if let Some(saver) = &self.saver {
+                saver.save(file, text.clone());
+            }
         }
         self.saved = Some(text);
     }
@@ -317,7 +374,7 @@ impl LeohtApp {
             self.open(&ctx, &folder);
         }
         self.pump();
-        let mut actions = input::actions_this_frame(&ctx, self.focus());
+        let mut actions = input::actions_this_frame(&ctx, self.focus(&ctx));
         let used_keys = !actions.is_empty();
         let mut want_details = false;
         egui::Panel::top("menu").show(ui, |ui| {
@@ -328,6 +385,7 @@ impl LeohtApp {
             ));
         });
         let mut tree_input = Vec::new();
+        let mut tree_focus = false;
         if let Some(session) = &self.session {
             // A folder that cannot be read has no scan to report (UX-001).
             if !matches!(session.view(), View::Error(_)) {
@@ -339,12 +397,19 @@ impl LeohtApp {
                     .default_size(240.0)
                     .show(ui, |ui| {
                         let focused = !self.grid_focused;
-                        tree_input =
+                        let drawn =
                             tree_panel::draw(ui, tree, session.sort(), focused, self.scroll_tree);
+                        tree_input = drawn.input;
+                        tree_focus = drawn.has_focus;
                     });
             }
         }
         self.scroll_tree = false;
+        self.focus_was = if tree_focus {
+            FocusWas::InOurLists
+        } else {
+            FocusWas::NotInOurLists
+        };
         let mut dismiss = false;
         egui::CentralPanel::default().show(ui, |ui| {
             if let Some(notice) = self.session.as_ref().and_then(Session::notice) {
@@ -382,10 +447,15 @@ impl LeohtApp {
         if used_keys {
             input::drop_widget_focus(&ctx);
         }
+        self.choose_folder_if_asked(&ctx);
+    }
+
+    /// Shows the folder dialog if Choose a folder was asked for this frame.
+    fn choose_folder_if_asked(&mut self, ctx: &egui::Context) {
         if std::mem::take(&mut self.choose_folder) {
             let start = self.session.as_ref().map(|s| PathBuf::from(s.root()));
             if let Some(folder) = system::choose_folder(start.as_deref()) {
-                self.open(&ctx, &folder);
+                self.open(ctx, &folder);
             }
         }
     }
@@ -395,11 +465,11 @@ impl LeohtApp {
 #[must_use]
 pub fn status_line(scan: Scan) -> String {
     match scan {
-        Scan::Running { found } => Str::ScanRunningStatus.with_count(found as u64),
-        Scan::Done { photos, damaged: 0 } => Str::ScanDoneStatus.with_count(photos),
+        Scan::Running { found } => scan_running_status(found as u64),
+        Scan::Done { photos, damaged: 0 } => scan_done_status(photos),
         Scan::Done { photos, .. } => format!(
             "{} {}",
-            Str::ScanDoneStatus.with_count(photos),
+            scan_done_status(photos),
             Str::ScanDamagedStatus.text()
         ),
     }

@@ -8,7 +8,7 @@ use leoht_ui_model::prefs::{TILE_SIZE_MAX, TILE_SIZE_MIN};
 use leoht_ui_model::strings::photo_count;
 use leoht_ui_model::{Action, Str};
 
-use super::LeohtApp;
+use super::{FocusWas, LeohtApp};
 use crate::grid_panel::{self, GridAsk};
 use crate::loader::{Loader, UPLOADS_PER_FRAME};
 use crate::photos::Tile;
@@ -112,7 +112,7 @@ impl LeohtApp {
 
     /// What Show in Finder points at: the selected photo when the grid has the keyboard,
     /// otherwise the selected folder.
-    pub(super) fn reveal_target(&self) -> Option<std::path::PathBuf> {
+    pub(super) fn reveal_target(&self) -> Option<camino::Utf8PathBuf> {
         let session = self.session.as_ref()?;
         let photo = self
             .grid_selected
@@ -148,6 +148,9 @@ impl LeohtApp {
             last_scroll: self.grid_scroll,
         };
         let out = grid_panel::draw(ui, folder_photos, &mut self.textures, ask);
+        if out.has_focus {
+            self.focus_was = FocusWas::InOurLists;
+        }
         if let Some(index) = out.clicked.or(out.show_in_finder) {
             self.grid_selected = Some(index);
             self.grid_focused = true;
@@ -157,7 +160,7 @@ impl LeohtApp {
             .and_then(|index| folder_photos.entry(index))
             .map(|entry| session.on_disk(&entry.path))
         {
-            system::show_in_finder(&path);
+            system::show_in_finder(path.as_std_path());
         }
         self.grid_scroll = out.scroll;
         let edge = edge_for(out.layout.cell, ui.ctx().pixels_per_point());

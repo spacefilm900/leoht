@@ -46,6 +46,8 @@ pub struct GridOut {
     pub clicked: Option<usize>,
     /// A photo whose right-click menu asked for Show in Finder.
     pub show_in_finder: Option<usize>,
+    /// True if a tile holds the keyboard focus (the arrow keys are then the grid's).
+    pub has_focus: bool,
 }
 
 #[allow(
@@ -78,6 +80,7 @@ pub fn draw(
     }
     let mut clicked = None;
     let mut show_in_finder = None;
+    let mut has_focus = false;
     let mut seen = (
         Visible {
             rows: 0..0,
@@ -108,6 +111,7 @@ pub fn draw(
                 Vec2::new(layout.cell, layout.cell + CAPTION),
             );
             let response = ui.interact(rect, ui.scope_id().with(index), Sense::click());
+            has_focus |= response.has_focus();
             let selected = ask.selected == Some(index);
             paint_tile(
                 ui,
@@ -149,6 +153,7 @@ pub fn draw(
         scroll: seen.1,
         clicked,
         show_in_finder,
+        has_focus,
     }
 }
 

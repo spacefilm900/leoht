@@ -18,6 +18,15 @@ pub enum TreeInput {
     Sort(Sort),
 }
 
+/// What the folder list reports after drawing.
+#[derive(Debug, Default)]
+pub struct Drawn {
+    /// What the user did in it.
+    pub input: Vec<TreeInput>,
+    /// True if one of its rows holds the keyboard focus (so the arrow keys are its own).
+    pub has_focus: bool,
+}
+
 const INDENT: f32 = 14.0;
 
 fn sort_label(key: SortKey) -> &'static str {
@@ -56,8 +65,9 @@ pub fn draw(
     sort: Sort,
     focused: bool,
     scroll_to_selection: bool,
-) -> Vec<TreeInput> {
+) -> Drawn {
     let mut input = Vec::new();
+    let mut has_focus = false;
     ui.heading(Str::FolderListHeading.text());
     if let Some(sort) = sort_control(ui, sort) {
         input.push(TreeInput::Sort(sort));
@@ -82,6 +92,7 @@ pub fn draw(
                         response.widget_info(|| {
                             egui::WidgetInfo::labeled(egui::Role::Button, true, label.text())
                         });
+                        has_focus |= response.has_focus();
                         if response.clicked() {
                             input.push(TreeInput::Toggle(row.path.clone()));
                         }
@@ -93,6 +104,7 @@ pub fn draw(
                         text = text.strong();
                     }
                     let response = ui.selectable_label(row.selected, text);
+                    has_focus |= response.has_focus();
                     ui.weak(row.total.to_string());
                     if response.clicked() {
                         input.push(TreeInput::Select(row.path.clone()));
@@ -110,5 +122,5 @@ pub fn draw(
                 });
             }
         });
-    input
+    Drawn { input, has_focus }
 }

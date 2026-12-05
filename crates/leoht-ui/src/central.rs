@@ -61,12 +61,14 @@ pub fn empty(ui: &mut egui::Ui, state: EmptyState, can: impl Fn(Action) -> bool)
 }
 
 /// An error screen from the error table: what happened, why, what to do, and the way forward.
-pub fn error(ui: &mut egui::Ui, kind: ErrorKind) -> Option<Action> {
+/// `can` leaves out what this build cannot do (no folder dialog off the Mac).
+pub fn error(ui: &mut egui::Ui, kind: ErrorKind, can: impl Fn(Action) -> bool) -> Option<Action> {
     let info = kind.info();
     let mut buttons = vec![(info.action, true)];
     if info.action != Action::OpenFolder {
         buttons.push((Action::OpenFolder, false));
     }
+    buttons.retain(|(action, _)| can(*action));
     card(
         ui,
         info.title.text(),
@@ -86,7 +88,7 @@ pub fn view(ui: &mut egui::Ui, view: &View, can: impl Fn(Action) -> bool) -> Opt
             });
             None
         }
-        View::Error(kind) => error(ui, *kind),
+        View::Error(kind) => error(ui, *kind, can),
         View::LibraryEmpty => empty(ui, EmptyState::LibraryEmpty, can),
         View::FolderEmpty => empty(ui, EmptyState::FolderEmpty, can),
         View::Folder { name, photos } => {
