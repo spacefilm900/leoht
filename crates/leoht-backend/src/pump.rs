@@ -40,22 +40,35 @@ fn event_for(result: &ThumbResult) -> Event {
     }
 }
 
-/// Starts the pump thread. It ends when the service (and so the answers channel) is gone.
+/// Starts the pump thread for the library opened as `epoch`. It ends when the service (and so
+/// the answers channel) is gone. What the workers learn is tagged with `epoch`, so neither the
+/// query thread nor the writer applies it to a library opened later.
+///
+/// # Errors
+/// The system would not start the thread.
 pub fn spawn(
+    epoch: u64,
     answers: Receiver<ThumbResult>,
     emit: Emitter,
     query: Sender<QueryMsg>,
     writer: Sender<WriterMsg>,
-) {
-    let _ = thread::Builder::new()
+) -> std::io::Result<()> {
+    thread::Builder::new()
         .name("leoht-pump".into())
         .spawn(move || {
             for result in answers {
                 if let Some(photo) = result.updated.clone() {
-                    let _ = query.send(QueryMsg::Updated(vec![photo.clone()]));
-                    let _ = writer.send(WriterMsg::Save(vec![photo]));
+                    let _ = query.send(QueryMsg::Updated {
+                        epoch,
+                        photos: vec![photo.clone()],
+                    });
+                    let _ = writer.send(WriterMsg::Save {
+                        epoch,
+                        photos: vec![photo],
+                    });
                 }
                 emit.emit(event_for(&result));
             }
-        });
+        })
+        .map(drop)
 }

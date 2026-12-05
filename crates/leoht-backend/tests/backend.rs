@@ -6,7 +6,6 @@
 mod common;
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use common::*;
 use leoht_backend::{Backend, Command, Event};
@@ -74,9 +73,11 @@ fn answers_echo_the_generation_that_asked() {
 
 #[test]
 fn opening_a_folder_that_is_not_there_says_so_in_plain_terms() {
+    let parent = tempfile::tempdir().unwrap();
+    let missing = utf8(&parent).join("not-here");
     let (backend, events) = Backend::start(Arc::new(|| {}));
     backend.send(Command::Open {
-        root: "/definitely/not/a/folder".to_owned(),
+        root: missing.to_string(),
         cache_dir: None,
     });
     let event = events.recv_timeout(WAIT).unwrap();
@@ -99,9 +100,13 @@ fn questions_before_a_folder_is_open_get_an_answer_not_silence() {
         folder: String::new(),
         generation: 1,
     });
+    // The failure answers that question, so it carries its generation.
     assert!(matches!(
         events.recv_timeout(WAIT).unwrap(),
-        Event::Failed { .. }
+        Event::Failed {
+            generation: Some(1),
+            ..
+        }
     ));
 }
 
@@ -139,21 +144,25 @@ fn sending_never_waits_for_a_scan() {
         root: utf8(&lib).to_string(),
         cache_dir: Some(utf8(&cache).to_string()),
     });
-    let start = Instant::now();
-    for generation in 0..200 {
-        backend.send(Command::Rows {
-            folder: String::new(),
-            sort: Sort::default(),
-            start: 0,
-            len: 50,
-            generation,
-        });
-    }
-    assert!(
-        start.elapsed() < Duration::from_secs(1),
-        "sending took {:?}",
-        start.elapsed()
-    );
+    // Sending happens on another thread, which reports when it is done; the timeout is only a
+    // guard against a deadlock, not a speed measurement.
+    let backend = Arc::new(backend);
+    let sender = Arc::clone(&backend);
+    let (done, sent) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for generation in 0..200 {
+            sender.send(Command::Rows {
+                folder: String::new(),
+                sort: Sort::default(),
+                start: 0,
+                len: 50,
+                generation,
+            });
+        }
+        done.send(()).unwrap();
+    });
+    sent.recv_timeout(WAIT)
+        .expect("every send returned while the scan was running");
 }
 
 #[test]

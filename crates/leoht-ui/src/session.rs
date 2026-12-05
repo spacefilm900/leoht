@@ -252,8 +252,12 @@ impl Session {
                 }
                 Vec::new()
             }
-            Event::Failed { kind, .. } => {
-                if !kind.is_tile() {
+            Event::Failed {
+                kind, generation, ..
+            } => {
+                // A failed question from a view the user has left is as stale as its answer.
+                let stale = generation.is_some_and(|g| g != self.generation);
+                if !kind.is_tile() && !stale {
                     self.error = Some(kind);
                 }
                 Vec::new()
