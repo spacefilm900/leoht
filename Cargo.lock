@@ -2046,6 +2046,7 @@ dependencies = [
  "leoht-testkit",
  "leoht-thumb",
  "notify",
+ "proptest",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",

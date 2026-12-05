@@ -76,7 +76,7 @@ pub struct ThumbSummary {
 }
 
 /// One worker's verdict on one photo.
-enum Outcome {
+pub(crate) enum Outcome {
     Generated(ThumbOrigin),
     Cached,
     NoPreview,
@@ -212,7 +212,7 @@ fn record(summary: &mut ThumbSummary, photo: &Photo, done: Done) -> Option<Photo
 }
 
 /// Hashes (if needed) and renders one photo. Returns the hash if it was computed here.
-fn make_one(
+pub(crate) fn make_one(
     root: &Utf8Path,
     thumbs: &Utf8Path,
     photo: &Photo,

@@ -30,6 +30,7 @@ leoht-testkit.workspace = true
 image.workspace = true
 criterion.workspace = true
 tempfile.workspace = true
+proptest.workspace = true
 
 [[bench]]
 name = "library"
