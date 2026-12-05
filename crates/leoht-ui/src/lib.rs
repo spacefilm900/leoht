@@ -6,6 +6,7 @@
 //! `leoht-ui-model`, which must never depend on egui).
 
 pub mod demo;
+pub mod session;
 mod window_test;
 
 pub use window_test::{WindowReport, run_window_test};

@@ -1,0 +1,326 @@
+//! One opened folder as the window sees it: the folder list, what is selected, how far the
+//! scan is, and the questions to send to the backend. No drawing here, so it is tested without
+//! a window; the generation rule (ADR-0010) is enforced here.
+
+use std::path::{Path, PathBuf};
+
+use leoht_backend::{Command, Event};
+use leoht_ui_model::tree::diff;
+use leoht_ui_model::{Action, ErrorKind, FolderTree, Sort, Str, TreeEffect, TreeView};
+
+/// How far looking through the folder has got.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scan {
+    /// Still looking; `found` photo files so far.
+    Running {
+        /// Photo files found so far.
+        found: usize,
+    },
+    /// Finished.
+    Done {
+        /// Photos in the library.
+        photos: u64,
+        /// Of those, files that cannot be shown.
+        damaged: u64,
+    },
+}
+
+/// What the main area shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum View {
+    /// Waiting for the first folder list.
+    Loading,
+    /// The folder could not be opened.
+    Error(ErrorKind),
+    /// No photos anywhere in the chosen folder.
+    LibraryEmpty,
+    /// The selected folder has no photos of its own.
+    FolderEmpty,
+    /// The selected folder and how many photos it has.
+    Folder {
+        /// Its name on screen.
+        name: String,
+        /// Photos directly in it.
+        photos: usize,
+    },
+}
+
+/// One opened folder.
+#[derive(Debug)]
+pub struct Session {
+    root: String,
+    root_name: String,
+    sort: Sort,
+    tree: Option<TreeView>,
+    /// The folder to select when the first list arrives (remembered from last time).
+    wanted: Option<String>,
+    scan: Scan,
+    generation: u64,
+    count: Option<usize>,
+    notice: Option<Str>,
+    error: Option<ErrorKind>,
+}
+
+impl Session {
+    /// Starts a session for `root` (a folder on disk) and returns the command that opens it.
+    /// `selected` is the folder inside it to show first, if it is still there.
+    #[must_use]
+    pub fn open(
+        root: &str,
+        cache_dir: Option<String>,
+        sort: Sort,
+        selected: Option<String>,
+    ) -> (Self, Command) {
+        let root_name = Path::new(root)
+            .file_name()
+            .map_or_else(|| root.to_owned(), |n| n.to_string_lossy().into_owned());
+        let session = Self {
+            root: root.to_owned(),
+            root_name,
+            sort,
+            tree: None,
+            wanted: selected,
+            scan: Scan::Running { found: 0 },
+            generation: 0,
+            count: None,
+            notice: None,
+            error: None,
+        };
+        let command = Command::Open {
+            root: root.to_owned(),
+            cache_dir,
+        };
+        (session, command)
+    }
+
+    /// The folder on disk, as the operating system writes it.
+    #[must_use]
+    pub fn root(&self) -> &str {
+        &self.root
+    }
+
+    /// What the top folder is called on screen.
+    #[must_use]
+    pub fn root_name(&self) -> &str {
+        &self.root_name
+    }
+
+    /// The folder list, once it has arrived.
+    #[must_use]
+    pub const fn tree(&self) -> Option<&TreeView> {
+        self.tree.as_ref()
+    }
+
+    /// How folders (and photos) are ordered.
+    #[must_use]
+    pub const fn sort(&self) -> Sort {
+        self.sort
+    }
+
+    /// How far the scan is.
+    #[must_use]
+    pub const fn scan(&self) -> Scan {
+        self.scan
+    }
+
+    /// The current generation: answers for any other are stale.
+    #[must_use]
+    pub const fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    /// Photos directly in the selected folder, once the backend has said.
+    #[must_use]
+    pub const fn count(&self) -> Option<usize> {
+        self.count
+    }
+
+    /// Something to tell the user about a change they did not make (a folder disappeared).
+    #[must_use]
+    pub const fn notice(&self) -> Option<Str> {
+        self.notice
+    }
+
+    /// Clears the notice once it has been read.
+    pub fn dismiss_notice(&mut self) {
+        self.notice = None;
+    }
+
+    /// The window-level error to show, if any. Errors about one photo are drawn on its tile
+    /// instead and never appear here.
+    #[must_use]
+    pub const fn error(&self) -> Option<ErrorKind> {
+        self.error
+    }
+
+    /// What the main area shows.
+    #[must_use]
+    pub fn view(&self) -> View {
+        let Some(tree) = &self.tree else {
+            return match (self.error, self.scan) {
+                (Some(kind), _) => View::Error(kind),
+                (None, Scan::Done { .. }) => View::LibraryEmpty,
+                (None, Scan::Running { .. }) => View::Loading,
+            };
+        };
+        if tree.tree().is_empty() {
+            return View::LibraryEmpty;
+        }
+        let Some(node) = tree.selected().and_then(|p| tree.tree().node(p)) else {
+            return View::Loading;
+        };
+        if node.direct == 0 {
+            return View::FolderEmpty;
+        }
+        View::Folder {
+            name: node.name.clone(),
+            photos: self
+                .count
+                .unwrap_or_else(|| usize::try_from(node.direct).unwrap_or(usize::MAX)),
+        }
+    }
+
+    /// Takes in one event from the backend and returns what to ask next.
+    pub fn on_event(&mut self, event: Event) -> Vec<Command> {
+        match event {
+            Event::Opened { .. } => {
+                self.error = None;
+                Vec::new()
+            }
+            Event::Scanning { found, .. } => {
+                self.scan = Scan::Running { found };
+                Vec::new()
+            }
+            Event::ScanFinished { photos, damaged } => {
+                self.scan = Scan::Done { photos, damaged };
+                Vec::new()
+            }
+            Event::Folders { folders } => self.take_folders(folders),
+            Event::Count {
+                folder,
+                generation,
+                count,
+            } => {
+                let current = self.tree.as_ref().and_then(TreeView::selected);
+                if generation == self.generation && current == Some(folder.as_str()) {
+                    self.count = Some(count);
+                }
+                Vec::new()
+            }
+            Event::Failed { kind, .. } => {
+                if !kind.is_tile() {
+                    self.error = Some(kind);
+                }
+                Vec::new()
+            }
+            Event::Rows { .. }
+            | Event::ThumbnailReady { .. }
+            | Event::ThumbnailPlaceholder { .. } => Vec::new(),
+        }
+    }
+
+    fn take_folders(&mut self, folders: Vec<leoht_ui_model::FolderStat>) -> Vec<Command> {
+        let fresh = FolderTree::build(folders, &self.root_name, self.sort);
+        self.error = None;
+        if let Some(view) = &mut self.tree {
+            let before = view.selected().map(str::to_owned);
+            let delta = diff(view.tree(), &fresh);
+            if let Some(notice) = view.apply(&delta) {
+                self.notice = Some(notice);
+            }
+            if view.selected().map(str::to_owned) != before {
+                return self.selection_changed();
+            }
+            // Same folder, but its photos may have changed: ask again in the same generation.
+            return self.ask_count();
+        }
+        let mut view = TreeView::new(fresh);
+        let wanted = self.wanted.take().unwrap_or_default();
+        if view.select(&wanted) == TreeEffect::Nothing {
+            view.select("");
+        }
+        self.tree = Some(view);
+        self.selection_changed()
+    }
+
+    /// A folder-list action (arrow keys); other actions do nothing here.
+    pub fn handle(&mut self, action: Action) -> Vec<Command> {
+        let effect = self
+            .tree
+            .as_mut()
+            .map_or(TreeEffect::Nothing, |t| t.handle(action));
+        self.after(effect)
+    }
+
+    /// Selects the folder at `path` (a click).
+    pub fn select(&mut self, path: &str) -> Vec<Command> {
+        let effect = self
+            .tree
+            .as_mut()
+            .map_or(TreeEffect::Nothing, |t| t.select(path));
+        self.after(effect)
+    }
+
+    /// Opens or closes the folder at `path` (a click on its arrow).
+    pub fn toggle(&mut self, path: &str) -> Vec<Command> {
+        let effect = self
+            .tree
+            .as_mut()
+            .map_or(TreeEffect::Nothing, |t| t.toggle(path));
+        self.after(effect)
+    }
+
+    /// Changes the order. The selection stays where it is.
+    pub fn set_sort(&mut self, sort: Sort) {
+        self.sort = sort;
+        if let Some(tree) = &mut self.tree {
+            tree.set_sort(sort);
+        }
+    }
+
+    /// The selected folder as a path on disk.
+    #[must_use]
+    pub fn selected_on_disk(&self) -> Option<PathBuf> {
+        let selected = self.tree.as_ref()?.selected()?;
+        let mut path = PathBuf::from(&self.root);
+        for part in selected.split('/').filter(|p| !p.is_empty()) {
+            path.push(part);
+        }
+        Some(path)
+    }
+
+    fn after(&mut self, effect: TreeEffect) -> Vec<Command> {
+        if effect == TreeEffect::Selected {
+            self.selection_changed()
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// A new folder is selected: a new generation, so answers for the old one are dropped.
+    fn selection_changed(&mut self) -> Vec<Command> {
+        self.generation += 1;
+        self.count = None;
+        let mut commands = vec![Command::CancelOlderThan {
+            generation: self.generation,
+        }];
+        commands.extend(self.ask_count());
+        commands
+    }
+
+    fn ask_count(&self) -> Vec<Command> {
+        self.tree
+            .as_ref()
+            .and_then(TreeView::selected)
+            .map(|folder| Command::Count {
+                folder: folder.to_owned(),
+                generation: self.generation,
+            })
+            .into_iter()
+            .collect()
+    }
+}
+
+#[cfg(test)]
+#[path = "session_tests.rs"]
+mod tests;
