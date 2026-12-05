@@ -73,6 +73,20 @@ pub enum Command {
     Shutdown,
 }
 
+impl Command {
+    /// The view a question belongs to; `None` for commands that are not questions.
+    #[must_use]
+    pub const fn generation(&self) -> Option<u64> {
+        match self {
+            Self::Count { generation, .. }
+            | Self::Rows { generation, .. }
+            | Self::Thumbnails { generation, .. }
+            | Self::CancelOlderThan { generation } => Some(*generation),
+            Self::Open { .. } | Self::Rescan | Self::Shutdown => None,
+        }
+    }
+}
+
 /// News from the backend.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
@@ -142,6 +156,9 @@ pub enum Event {
     },
     /// Something went wrong that the user should be told about.
     Failed {
+        /// The view whose question failed, so a late failure can be dropped like any other late
+        /// answer; `None` for a failure of the backend as a whole (opening, scanning, saving).
+        generation: Option<u64>,
         /// What to tell them, from the error table.
         kind: ErrorKind,
         /// Technical detail for logs; never shown on screen.
