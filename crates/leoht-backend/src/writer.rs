@@ -90,7 +90,16 @@ fn open(
     let (results, answers) = channel();
     // The pump emits the events (and so the wake-ups); the service's own has nothing to add.
     let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(|| {});
-    let service = Arc::new(library.start_thumb_service(ServiceOptions::default(), results, wake));
+    let service = match library.start_thumb_service(ServiceOptions::default(), results, wake) {
+        Ok(service) => Arc::new(service),
+        Err(e) => {
+            emit.emit(Event::Failed {
+                kind: error_kind(&e),
+                detail: e.to_string(),
+            });
+            return None;
+        }
+    };
     pump::spawn(answers, emit.clone(), query.clone(), writer.clone());
     let _ = query.send(QueryMsg::Attach {
         catalog: library.paths().catalog.clone(),

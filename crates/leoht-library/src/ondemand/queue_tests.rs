@@ -24,6 +24,46 @@ fn drain(queue: &mut JobQueue) -> Vec<String> {
         .collect()
 }
 
+fn sized(name: &str, size: u64, generation: u64) -> Job {
+    Job {
+        photo: Photo::new(RelPath::new(name).unwrap(), PhotoFormat::Jpeg, size, 0),
+        edge: 256,
+        priority: Priority::Visible,
+        generation,
+    }
+}
+
+#[test]
+fn a_late_request_from_an_older_view_keeps_the_newer_snapshot() {
+    let mut q = JobQueue::new(100);
+    q.push(sized("a", 2, 2));
+    assert!(q.push(sized("a", 1, 1)).merged);
+    let job = q.pop().unwrap();
+    assert_eq!((job.generation, job.photo.size_bytes), (2, 2));
+}
+
+#[test]
+fn a_newer_request_brings_its_own_snapshot() {
+    let mut q = JobQueue::new(100);
+    q.push(sized("a", 1, 1));
+    q.push(sized("a", 2, 2));
+    let job = q.pop().unwrap();
+    assert_eq!((job.generation, job.photo.size_bytes), (2, 2));
+}
+
+#[test]
+fn a_busy_key_waits_and_the_next_job_is_served() {
+    let mut q = JobQueue::new(100);
+    q.push(job("a", Priority::Prefetch, 1));
+    q.push(job("b", Priority::Visible, 1));
+    let busy = job("b", Priority::Visible, 1).key();
+    let served = q.pop_ready(|k| *k == busy).unwrap();
+    assert_eq!(served.photo.path.as_str(), "a");
+    assert_eq!(q.len(), 1, "b is still waiting");
+    assert!(q.pop_ready(|k| *k == busy).is_none());
+    assert_eq!(q.pop().unwrap().photo.path.as_str(), "b");
+}
+
 #[test]
 fn visible_goes_before_prefetch_and_the_newest_goes_first() {
     let mut q = JobQueue::new(100);

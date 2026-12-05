@@ -58,8 +58,19 @@ fn the_lint_rejects_code_and_paths_and_blank_text() {
         "C:\\photos",
         "see http://x",
         "{name} not found",
+        "/Users/alice/Pictures",
+        "Saved in ~/Pictures",
+        "Open /Volumes/Photos again",
     ] {
         assert!(!lint(bad, Kind::Message).is_empty(), "{bad:?}");
+    }
+    // A slash between words, or a key name, is not a path.
+    for fine in [
+        "Either one and/or the other.",
+        "Press ⌘/ for the keys.",
+        "{count} photos so far.",
+    ] {
+        assert!(lint(fine, Kind::Message).is_empty(), "{fine:?}");
     }
 }
 
