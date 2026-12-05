@@ -84,6 +84,13 @@ fn counts_read_as_plain_words() {
 fn only_known_placeholders_appear_and_only_in_counts() {
     for s in Str::ALL {
         let has = s.text().contains("{count}");
-        assert_eq!(has, matches!(s, Str::CountPhotos), "{s:?}");
+        let counting = matches!(
+            s,
+            Str::CountPhotos
+                | Str::ScanRunningStatus
+                | Str::ScanDoneStatus
+                | Str::ScanDamagedStatus
+        );
+        assert_eq!(has, counting, "{s:?}");
     }
 }

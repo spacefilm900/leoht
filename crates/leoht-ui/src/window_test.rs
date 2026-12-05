@@ -7,6 +7,9 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 
+/// The one line the window test draws (it does not start the app or the backend).
+pub const WELCOME_LINE: &str = "Leoht is starting up. Nothing to show yet.";
+
 /// How many frames to draw before closing.
 const FRAMES_BEFORE_CLOSE: u32 = 30;
 
@@ -41,7 +44,7 @@ impl eframe::App for TestApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         egui::CentralPanel::default().show(ui, |ui| {
             ui.heading(crate::WINDOW_TITLE);
-            ui.label(crate::WELCOME_LINE);
+            ui.label(WELCOME_LINE);
             crate::demo::colour_chart(ui);
         });
         self.frames += 1;

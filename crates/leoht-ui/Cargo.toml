@@ -1,6 +1,6 @@
 [package]
 name = "leoht-ui"
-description = "The first graphical front end for Leoht (egui; ADR-0010). Phase 2.0 skeleton: opens a window."
+description = "The first graphical front end for Leoht (egui; ADR-0010)."
 version.workspace = true
 edition.workspace = true
 # eframe 0.37 needs Rust 1.95, above the workspace MSRV of 1.91 that the engine crates promise
@@ -23,9 +23,23 @@ image.workspace = true # saves the window test's own screenshot as PNG
 # screen reader. `x11` is needed only so winit builds on Linux CI; Leoht targets macOS first.
 eframe = { workspace = true, features = ["accesskit", "system_fonts", "wgpu", "x11"] }
 
+# The Mac's own folder dialog. Default features off (they are for Linux and the web); on macOS
+# it uses AppKit directly. Not built elsewhere: there a folder is given on the command line.
+[target.'cfg(target_os = "macos")'.dependencies]
+rfd = { workspace = true }
+
+[features]
+# The trial build (docs/process/trials/gt-brw.md): keeps preferences and working files beside
+# Leoht.app, offers the bundled sample photos, and adds the trial's Help items.
+trial = []
+
 [lints]
 workspace = true
 
 [dev-dependencies]
+leoht-testkit = { path = "../leoht-testkit" }
+camino.workspace = true
+egui_system_font_provider.workspace = true
+tempfile.workspace = true
 egui_kittest.workspace = true
 blake3.workspace = true

@@ -222,25 +222,38 @@ impl Session {
     fn take_folders(&mut self, folders: Vec<leoht_ui_model::FolderStat>) -> Vec<Command> {
         let fresh = FolderTree::build(folders, &self.root_name, self.sort);
         self.error = None;
-        if let Some(view) = &mut self.tree {
-            let before = view.selected().map(str::to_owned);
-            let delta = diff(view.tree(), &fresh);
-            if let Some(notice) = view.apply(&delta) {
-                self.notice = Some(notice);
+        let before = self
+            .tree
+            .as_ref()
+            .and_then(TreeView::selected)
+            .map(str::to_owned);
+        let view = match &mut self.tree {
+            Some(view) => {
+                let delta = diff(view.tree(), &fresh);
+                if let Some(notice) = view.apply(&delta) {
+                    self.notice = Some(notice);
+                }
+                view
             }
-            if view.selected().map(str::to_owned) != before {
-                return self.selection_changed();
+            None => self.tree.insert(TreeView::new(fresh)),
+        };
+        // Nothing selected yet (the first list, or every list so far was empty): the remembered
+        // folder if it is there, else the top folder. The wish is kept until it can be met.
+        if view.selected().is_none() {
+            let wanted = self.wanted.clone().unwrap_or_default();
+            if view.select(&wanted) == TreeEffect::Nothing {
+                view.select("");
             }
+            if view.selected().is_some() {
+                self.wanted = None;
+            }
+        }
+        if view.selected().map(str::to_owned) == before {
             // Same folder, but its photos may have changed: ask again in the same generation.
-            return self.ask_count();
+            self.ask_count()
+        } else {
+            self.selection_changed()
         }
-        let mut view = TreeView::new(fresh);
-        let wanted = self.wanted.take().unwrap_or_default();
-        if view.select(&wanted) == TreeEffect::Nothing {
-            view.select("");
-        }
-        self.tree = Some(view);
-        self.selection_changed()
     }
 
     /// A folder-list action (arrow keys); other actions do nothing here.

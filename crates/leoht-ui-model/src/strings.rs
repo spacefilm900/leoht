@@ -91,15 +91,25 @@ strings! {
     SortSize, Label, "Size";
     SortReverse, Label, "Reverse order";
 
+    // The window around the photos.
+    FolderListHeading, Label, "Folders";
+    SortByLabel, Label, "Sort by";
+    NoticeOkLabel, Label, "OK";
+    ChooseFolderDialogTitle, Title, "Choose a folder of photos";
+    OpeningTitle, Title, "Opening the folder…";
+    ScanRunningStatus, Message, "Looking through the folder: {count} photos so far.";
+    ScanDoneStatus, Message, "Finished looking through the folder: {count} photos.";
+    ScanDamagedStatus, Message, "{count} of them cannot be shown; their tiles say why.";
+
     // Counts.
     CountNoPhotos, Label, "No photos";
     CountOnePhoto, Label, "1 photo";
     CountPhotos, Label, "{count} photos";
 
     // Actions: a name, and a sentence for screen readers and tooltips.
-    OpenFolderLabel, Label, "Open folder…";
+    OpenFolderLabel, Label, "Choose a folder…";
     OpenFolderHelp, Message, "Choose a folder of photos to look at.";
-    OpenSamplesLabel, Label, "Open sample photos";
+    OpenSamplesLabel, Label, "Try the sample photos";
     OpenSamplesHelp, Message, "Look at the sample photos that come with this trial.";
     QuitLabel, Label, "Quit Leoht";
     QuitHelp, Message, "Close Leoht.";

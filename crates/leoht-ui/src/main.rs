@@ -1,6 +1,7 @@
 //! `leoht-ui`: opens the Leoht window. With `--smoke` it runs one frame without a window and exits;
 //! with `--window-test` it opens the real window for about thirty frames and closes it
-//! (`--hold-seconds N` keeps it open at least N seconds, for a screenshot).
+//! (`--hold-seconds N` keeps it open at least N seconds, for a screenshot). A folder given on
+//! the command line is opened straight away.
 
 // A binary may print; the workspace print lints target library code.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
@@ -46,7 +47,16 @@ fn main() -> ExitCode {
             }
         };
     }
-    match leoht_ui::run_window() {
+    // `leoht-ui <folder>` opens that folder (the way to open one where there is no dialog).
+    let folder = std::env::args()
+        .skip(1)
+        .find(|a| !a.starts_with("--"))
+        .map(std::path::PathBuf::from);
+    let options = leoht_ui::StartOptions {
+        folder,
+        ..leoht_ui::StartOptions::default()
+    };
+    match leoht_ui::run_window(options) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             eprintln!("Leoht could not open its window: {err}");
