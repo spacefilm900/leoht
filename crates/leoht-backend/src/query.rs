@@ -41,9 +41,9 @@ fn reload(attached: &mut Attached, emit: &Emitter) {
     match attached.catalog.photos() {
         Ok(photos) => {
             attached.source = CatalogSource::new(photos);
-            if let Ok(folders) = attached.source.folders() {
-                emit.emit(Event::Folders { folders });
-            }
+            emit.emit(Event::Folders {
+                folders: attached.source.folder_stats(),
+            });
         }
         Err(e) => emit.emit(Event::Failed {
             kind: ErrorKind::WorkspaceUnavailable,

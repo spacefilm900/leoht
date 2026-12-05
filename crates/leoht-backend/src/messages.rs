@@ -9,7 +9,7 @@
 //! a new generation. Questions carry the generation they belong to and every answer echoes it,
 //! so an answer that arrives after the user has moved on is recognised and dropped.
 
-use leoht_ui_model::{ErrorKind, FolderEntry, PhotoEntry, Sort};
+use leoht_ui_model::{ErrorKind, FolderStat, PhotoEntry, Sort};
 
 /// How badly the front end wants a thumbnail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,10 +95,11 @@ pub enum Event {
         /// Of those, files that could not be read.
         damaged: u64,
     },
-    /// The folders that have photos, with their counts. Sent whenever the list changes.
+    /// The folders that have photos, with their counts, sizes and newest dates (what the folder
+    /// tree is built and sorted from). Sent whenever the list changes.
     Folders {
         /// The folders, in path order.
-        folders: Vec<FolderEntry>,
+        folders: Vec<FolderStat>,
     },
     /// The answer to [`Command::Count`].
     Count {

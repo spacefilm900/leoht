@@ -10,7 +10,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, PoisonError};
 
 use leoht_core::Photo;
-use leoht_ui_model::{BrowseSource, ErrorKind, FolderEntry, PhotoEntry, Sort, SourceError};
+use leoht_ui_model::{
+    BrowseSource, ErrorKind, FolderEntry, FolderStat, PhotoEntry, Sort, SourceError,
+};
 
 /// Distinct (folder, order) lists kept sorted; beyond this the cache is emptied.
 const SORT_CACHE_LIMIT: usize = 8;
@@ -59,6 +61,21 @@ impl CatalogSource {
             source.rows.insert(photo.path.as_str().to_owned(), photo);
         }
         source
+    }
+
+    /// One entry per folder with photos directly in it, with the size and newest date the
+    /// folder tree sorts by, in path order.
+    #[must_use]
+    pub fn folder_stats(&self) -> Vec<FolderStat> {
+        self.by_folder
+            .iter()
+            .map(|(path, list)| FolderStat {
+                path: path.clone(),
+                photo_count: list.len() as u64,
+                total_bytes: list.iter().map(|p| p.size_bytes).sum(),
+                newest_unix_secs: list.iter().map(|p| p.modified_unix_secs).max().unwrap_or(0),
+            })
+            .collect()
     }
 
     /// The catalog row for a photo, for the thumbnail service.
@@ -130,3 +147,11 @@ impl BrowseSource for CatalogSource {
         Ok(list.iter().skip(start).take(len).cloned().collect())
     }
 }
+
+#[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "test code: a failed setup should stop the test"
+)]
+#[path = "source_tests.rs"]
+mod source_tests;
