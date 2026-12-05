@@ -8,6 +8,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use camino::{Utf8Path, Utf8PathBuf};
 use eframe::egui;
+use leoht_ui_model::strings::{scan_done_status, scan_running_status};
 use leoht_ui_model::{Menu, Str};
 
 use super::LeohtApp;
@@ -125,12 +126,13 @@ fn report(facts: &Facts) -> String {
         .unwrap_or_default();
     let (check, files) = check_line(check(facts));
     let photos = match facts.scan {
-        Some(Scan::Done { photos, damaged: _ }) => format!(
-            "{} {}",
-            Str::ScanDoneStatus.with_count(photos),
-            Str::ScanDamagedStatus.text()
-        ),
-        Some(Scan::Running { found }) => Str::ScanRunningStatus.with_count(found as u64),
+        Some(Scan::Done { photos, damaged: 0 }) => scan_done_status(photos),
+        Some(Scan::Done { photos, .. }) => [
+            scan_done_status(photos).as_str(),
+            Str::ScanDamagedStatus.text(),
+        ]
+        .join(" "),
+        Some(Scan::Running { found }) => scan_running_status(found as u64),
         None => String::new(),
     };
     let mut lines = vec![

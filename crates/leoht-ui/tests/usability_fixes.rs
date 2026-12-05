@@ -32,7 +32,7 @@ fn a_missing_folder_has_no_looking_through_status() {
     let app = LeohtApp::new(
         StartOptions {
             places: Some(fixture.places.clone()),
-            folder: Some("/no/such/folder/anywhere".into()),
+            folder: Some(fixture.dir.path().join("no-such-folder")),
             fresh: true,
         },
         Preferences::default(),
@@ -95,10 +95,16 @@ fn tab_leaves_no_focus_ring_on_the_menus() {
 }
 
 /// Trial step 9 asks for Show in Finder from a right-click on a photo; it was only on folders.
+/// It is offered only where it works (macOS; CI runs these tests there too).
 #[test]
-fn a_right_click_on_a_photo_offers_show_in_finder() {
+fn a_right_click_on_a_photo_offers_show_in_finder_on_a_mac_only() {
     let (_fixture, mut harness) = samples_open();
     harness.get_by_label("IMG_0101.jpg").click_secondary();
     harness.run_steps(3);
-    let _ = harness.get_by_label(Str::RevealInFinderLabel.text());
+    assert_eq!(
+        harness
+            .query_by_label(Str::RevealInFinderLabel.text())
+            .is_some(),
+        cfg!(target_os = "macos")
+    );
 }
