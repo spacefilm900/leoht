@@ -3,94 +3,14 @@
 
 #![allow(clippy::unwrap_used, reason = "tests")]
 
-use std::time::{Duration, Instant};
+mod common;
 
-use camino::Utf8PathBuf;
-use egui_kittest::Harness;
+use common::{build, fixture, folder_view, harness, selected, step_until};
 use egui_kittest::kittest::Queryable;
-use leoht_ui::places::Places;
 use leoht_ui::session::View;
 use leoht_ui::{LeohtApp, StartOptions};
 use leoht_ui_model::Str;
 use leoht_ui_model::prefs::Preferences;
-
-struct Fixture {
-    dir: tempfile::TempDir,
-    places: Places,
-}
-
-fn fixture(with_samples: bool) -> Fixture {
-    let dir = tempfile::tempdir().unwrap();
-    let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
-    let samples = root.join("samples");
-    if with_samples {
-        std::fs::create_dir_all(&samples).unwrap();
-        leoht_testkit::trial::write_trial_samples(&samples).unwrap();
-    }
-    let places = Places {
-        data_dir: Some(root.join("data").into()),
-        cache_dir: Some(root.join("data/cache").into()),
-        samples_dir: with_samples.then(|| samples.into()),
-    };
-    Fixture { dir, places }
-}
-
-fn harness(places: &Places) -> Harness<'static, LeohtApp> {
-    let app = LeohtApp::new(
-        StartOptions {
-            places: Some(places.clone()),
-            fresh: true,
-            ..StartOptions::default()
-        },
-        Preferences::default(),
-    );
-    build(app)
-}
-
-/// A harness with the system's fonts, as the real window has (eframe adds the same provider).
-fn build(app: LeohtApp) -> Harness<'static, LeohtApp> {
-    Harness::builder()
-        .with_size([900.0, 600.0])
-        .with_accessibility_check(false)
-        .with_context_setup(|ctx| {
-            ctx.add_font_provider(std::sync::Arc::new(
-                egui_system_font_provider::SystemFontProvider::new(),
-            ));
-        })
-        .build_ui_state(|ui, app: &mut LeohtApp| app.draw(ui), app)
-}
-
-/// Steps until `done` is true. The backend works on its own threads, so frames are drawn until
-/// its news has arrived; what is checked is only ever the state reached, never how long it
-/// took. The guard is there only to end a hung test with a clear message: it is far beyond
-/// any working run, even on a busy machine.
-fn step_until(harness: &mut Harness<'_, LeohtApp>, done: impl Fn(&LeohtApp) -> bool) {
-    const HANG_GUARD: Duration = Duration::from_secs(300);
-    let start = Instant::now();
-    while !done(harness.state()) {
-        assert!(
-            start.elapsed() < HANG_GUARD,
-            "hung: the backend never got there"
-        );
-        harness.step();
-        // Lets the backend threads run between frames; not a timing assumption.
-        std::thread::yield_now();
-    }
-    harness.run_steps(2);
-}
-
-fn selected(harness: &Harness<'_, LeohtApp>) -> Option<String> {
-    harness
-        .state()
-        .session()?
-        .tree()?
-        .selected()
-        .map(str::to_owned)
-}
-
-fn folder_view(app: &LeohtApp) -> Option<View> {
-    app.session().map(leoht_ui::session::Session::view)
-}
 
 #[test]
 fn the_first_screen_has_one_main_button_and_the_samples_button() {
@@ -169,7 +89,7 @@ fn the_down_arrow_moves_to_the_next_folder() {
         .selected()
         .map(str::to_owned);
     assert_ne!(first, now);
-    assert!(first.is_some());
+    assert_eq!(first.as_deref(), Some("2024-summer-trip"));
 }
 
 #[test]

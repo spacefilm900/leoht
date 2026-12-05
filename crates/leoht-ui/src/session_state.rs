@@ -2,7 +2,7 @@
 //! about which news belongs to it and which folder to show first.
 
 use leoht_backend::Event;
-use leoht_ui_model::{ErrorKind, FolderTree};
+use leoht_ui_model::{ErrorKind, FolderTree, TreeView};
 
 /// How far looking through the folder has got.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,13 +66,24 @@ pub(super) const fn opening_of(event: &Event) -> Option<u64> {
     }
 }
 
-/// The first folder with photos of its own, in the order the list shows them.
-pub(super) fn first_with_photos(tree: &FolderTree, path: &str) -> Option<String> {
+/// The folder to show first when none is remembered: the first folder in the list, as shown,
+/// that has photos of its own (so the first screen shows photos, not "No photos here"); if
+/// every shown one is empty (photos only deeper down), the first with photos anywhere.
+pub(super) fn first_with_photos(view: &TreeView) -> Option<String> {
+    let tree = view.tree();
+    view.rows()
+        .into_iter()
+        .find(|row| tree.node(&row.path).is_some_and(|n| n.direct > 0))
+        .map(|row| row.path)
+        .or_else(|| first_anywhere(tree, ""))
+}
+
+fn first_anywhere(tree: &FolderTree, path: &str) -> Option<String> {
     let node = tree.node(path)?;
     if node.direct > 0 {
         return Some(path.to_owned());
     }
     node.children
         .iter()
-        .find_map(|child| first_with_photos(tree, child))
+        .find_map(|child| first_anywhere(tree, child))
 }
