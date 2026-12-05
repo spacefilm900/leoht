@@ -131,8 +131,8 @@ impl BrowseSource for FakeSource {
         start: usize,
         len: usize,
     ) -> Result<Vec<PhotoEntry>, SourceError> {
-        self.check()?;
         self.window_calls.fetch_add(1, Ordering::Relaxed);
+        self.check()?;
         let out: Vec<PhotoEntry> = self
             .ordered(folder, sort)
             .into_iter()
