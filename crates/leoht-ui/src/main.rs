@@ -1,4 +1,5 @@
-//! `leoht-ui`: opens the Leoht window. With `--smoke` it runs one frame without a window and exits;
+//! `leoht-ui`: opens the Leoht window. With `--smoke` it runs without a window: opens the sample
+//! photos if this build has them, waits for the tiles, reports and exits;
 //! with `--window-test` it opens the real window for about thirty frames and closes it
 //! (`--hold-seconds N` keeps it open at least N seconds, for a screenshot). A folder given on
 //! the command line is opened straight away.
@@ -10,9 +11,28 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     if std::env::args().any(|a| a == "--smoke") {
-        let shapes = leoht_ui::smoke_frame();
-        println!("smoke ok: one frame drawn, {shapes} shapes");
-        return ExitCode::SUCCESS;
+        let places = leoht_ui::places::Places::find(&leoht_ui::places::Clues::from_process());
+        let report = leoht_ui::smoke(places);
+        let verdict = if report.ok() {
+            "smoke ok"
+        } else {
+            "smoke failed"
+        };
+        println!(
+            "{verdict}: {} frames, settled {}, samples opened {}, {} folders, {} photos, {} tiles drawn, {} tiles with a reason",
+            report.frames,
+            report.settled,
+            report.opened_samples,
+            report.folders,
+            report.photos,
+            report.tiles_ready,
+            report.tiles_placeholder
+        );
+        return if report.ok() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     if std::env::args().any(|a| a == "--window-test") {
         // Absent means no extra hold; present but unparsable is an error, not a silent zero

@@ -10,7 +10,9 @@ use leoht_ui_model::prefs::Preferences;
 use leoht_ui_model::strings::{scan_done_status, scan_running_status};
 use leoht_ui_model::{Action, ErrorKind, Scope, Str};
 
+mod baseline;
 mod grid;
+mod trial;
 
 use leoht_ui_model::grid::GridLayout;
 
@@ -74,6 +76,7 @@ pub struct LeohtApp {
     grid_layout: Option<GridLayout>,
     reveal: Option<usize>,
     grid_pending: bool,
+    details: trial::Details,
 }
 
 impl std::fmt::Debug for LeohtApp {
@@ -151,6 +154,7 @@ impl LeohtApp {
         self.textures.clear();
         self.grid_selected = None;
         self.session = Some(session);
+        self.trial_folder_opened(camino::Utf8Path::new(root));
         self.prefs.last_folder = Some(root.to_owned());
         self.remember();
     }
@@ -218,6 +222,19 @@ impl LeohtApp {
     #[must_use]
     pub const fn grid_selected(&self) -> Option<usize> {
         self.grid_selected
+    }
+
+    /// True when no folder is open, or its scan has finished and the folder list counts every
+    /// photo the scan found (the last list can arrive after the scan's end).
+    #[must_use]
+    pub fn is_scanned(&self) -> bool {
+        self.session.as_ref().is_none_or(|s| match s.scan() {
+            Scan::Done { photos, .. } => s
+                .tree()
+                .and_then(|t| t.tree().node(""))
+                .is_some_and(|top| top.total == photos),
+            Scan::Running { .. } => false,
+        })
     }
 
     /// True once the screen has nothing left to fill in: the folder list is there and every
@@ -376,8 +393,13 @@ impl LeohtApp {
         self.pump();
         let mut actions = input::actions_this_frame(&ctx, self.focus(&ctx));
         let used_keys = !actions.is_empty();
+        let mut want_details = false;
         egui::Panel::top("menu").show(ui, |ui| {
-            actions.extend(menu::bar(ui, |a| self.can(a), |_, _| {}));
+            actions.extend(menu::bar(
+                ui,
+                |a| self.can(a),
+                |menu, ui| want_details |= trial::menu_items(menu, ui),
+            ));
         });
         let mut tree_input = Vec::new();
         let mut tree_focus = false;
@@ -428,6 +450,10 @@ impl LeohtApp {
         if self.show_shortcuts {
             shortcuts::window(&ctx, &mut self.show_shortcuts);
         }
+        if want_details {
+            self.start_details(&ctx);
+        }
+        self.trial_window(&ctx);
         self.take_tree_input(tree_input);
         for action in actions {
             self.act(&ctx, action);
@@ -435,10 +461,15 @@ impl LeohtApp {
         if used_keys {
             input::drop_widget_focus(&ctx);
         }
+        self.choose_folder_if_asked(&ctx);
+    }
+
+    /// Shows the folder dialog if Choose a folder was asked for this frame.
+    fn choose_folder_if_asked(&mut self, ctx: &egui::Context) {
         if std::mem::take(&mut self.choose_folder) {
             let start = self.session.as_ref().map(|s| PathBuf::from(s.root()));
             if let Some(folder) = system::choose_folder(start.as_deref()) {
-                self.open(&ctx, &folder);
+                self.open(ctx, &folder);
             }
         }
     }
