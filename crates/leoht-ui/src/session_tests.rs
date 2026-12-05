@@ -5,7 +5,7 @@ use leoht_ui_model::{Action, ErrorKind, FolderStat, Sort, SortKey, Str};
 
 use super::{Scan, Session, View};
 
-fn stat(path: &str, photos: u64) -> FolderStat {
+pub(super) fn stat(path: &str, photos: u64) -> FolderStat {
     FolderStat {
         path: path.to_owned(),
         photo_count: photos,
@@ -14,25 +14,28 @@ fn stat(path: &str, photos: u64) -> FolderStat {
     }
 }
 
-fn folders(list: &[(&str, u64)]) -> Event {
+pub(super) fn folders(list: &[(&str, u64)]) -> Event {
     Event::Folders {
+        opening: 0,
         folders: list.iter().map(|(p, n)| stat(p, *n)).collect(),
     }
 }
 
-fn opened() -> Session {
-    let (session, command) = Session::open("/Users/k/Pictures/Trip", None, Sort::default(), None);
+pub(super) fn opened() -> Session {
+    let (session, command) =
+        Session::open("/Users/k/Pictures/Trip", None, Sort::default(), None, 0);
     assert_eq!(
         command,
         Command::Open {
             root: "/Users/k/Pictures/Trip".to_owned(),
-            cache_dir: None
+            cache_dir: None,
+            opening: 0,
         }
     );
     session
 }
 
-fn counts(commands: &[Command]) -> Vec<(String, u64)> {
+pub(super) fn counts(commands: &[Command]) -> Vec<(String, u64)> {
     commands
         .iter()
         .filter_map(|c| match c {
@@ -63,7 +66,7 @@ fn the_first_folder_list_selects_the_top_folder_and_asks_for_its_count() {
 
 #[test]
 fn a_remembered_folder_is_selected_when_it_is_still_there() {
-    let (mut session, _) = Session::open("/p", None, Sort::default(), Some("a/b".to_owned()));
+    let (mut session, _) = Session::open("/p", None, Sort::default(), Some("a/b".to_owned()), 0);
     let commands = session.on_event(folders(&[("", 1), ("a/b", 2)]));
     assert_eq!(session.tree().unwrap().selected(), Some("a/b"));
     assert_eq!(counts(&commands), vec![("a/b".to_owned(), 1)]);
@@ -117,6 +120,7 @@ fn a_folder_with_no_photos_of_its_own_says_so() {
 fn a_finished_scan_with_no_photos_is_the_library_empty_screen() {
     let mut session = opened();
     session.on_event(Event::ScanFinished {
+        opening: 0,
         photos: 0,
         damaged: 0,
     });
@@ -162,9 +166,10 @@ fn changing_the_sort_reorders_the_list_and_keeps_the_selection() {
 }
 
 #[test]
-fn an_opening_error_is_the_view_until_a_folder_list_arrives() {
+fn an_opening_error_is_the_view() {
     let mut session = opened();
     session.on_event(Event::Failed {
+        opening: 0,
         generation: None,
         kind: ErrorKind::FolderMissing,
         detail: "x".to_owned(),
@@ -178,12 +183,14 @@ fn a_failed_question_from_an_older_view_is_dropped_like_any_late_answer() {
     session.on_event(folders(&[("", 1), ("a", 2)]));
     let stale = session.generation().saturating_sub(1);
     session.on_event(Event::Failed {
+        opening: 0,
         generation: Some(stale),
         kind: ErrorKind::FolderMissing,
         detail: "x".to_owned(),
     });
     assert_eq!(session.error(), None);
     session.on_event(Event::Failed {
+        opening: 0,
         generation: Some(session.generation()),
         kind: ErrorKind::FolderMissing,
         detail: "x".to_owned(),
@@ -195,6 +202,7 @@ fn a_failed_question_from_an_older_view_is_dropped_like_any_late_answer() {
 fn a_tile_error_is_not_shown_as_a_window_error() {
     let mut session = opened();
     session.on_event(Event::Failed {
+        opening: 0,
         generation: None,
         kind: ErrorKind::DamagedPicture,
         detail: "x".to_owned(),
@@ -209,13 +217,13 @@ fn the_selected_folder_on_disk_joins_the_root_and_the_path() {
     session.select("a/b");
     assert_eq!(
         session.selected_on_disk().unwrap(),
-        std::path::Path::new("/Users/k/Pictures/Trip/a/b")
+        camino::Utf8Path::new("/Users/k/Pictures/Trip/a/b")
     );
 }
 
 #[test]
 fn an_empty_first_list_still_selects_the_top_folder_once_photos_arrive() {
-    let (mut session, _) = Session::open("/p", None, Sort::default(), Some("a".to_owned()));
+    let (mut session, _) = Session::open("/p", None, Sort::default(), Some("a".to_owned()), 0);
     session.on_event(folders(&[]));
     assert_eq!(session.tree().unwrap().selected(), None);
     let commands = session.on_event(folders(&[("", 1), ("a", 2)]));
@@ -289,3 +297,6 @@ fn with_no_photos_in_the_top_folder_the_first_folder_with_photos_is_selected() {
     // "a" itself has none of its own; "b" is the first shown folder that has some.
     assert_eq!(session.tree().unwrap().selected(), Some("b"));
 }
+
+#[path = "session_events_tests.rs"]
+mod events;

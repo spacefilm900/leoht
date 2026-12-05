@@ -99,7 +99,9 @@ strings! {
     ChooseFolderDialogTitle, Title, "Choose a folder of photos";
     OpeningTitle, Title, "Opening the folder…";
     ScanRunningStatus, Message, "Looking through the folder: {count} photos so far.";
+    ScanRunningOneStatus, Message, "Looking through the folder: 1 photo so far.";
     ScanDoneStatus, Message, "Finished looking through the folder: {count} photos.";
+    ScanDoneOneStatus, Message, "Finished looking through the folder: 1 photo.";
     ScanDamagedStatus, Message, "{count} of them cannot be shown; their tiles say why.";
 
     // The trial build only (docs/process/trials/gt-brw.md).
@@ -237,6 +239,24 @@ impl Str {
     #[must_use]
     pub fn with_count(self, count: u64) -> String {
         self.text().replace("{count}", &count.to_string())
+    }
+}
+
+/// The status line while the scan runs, with `found` photos so far (one photo is singular).
+#[must_use]
+pub fn scan_running_status(found: u64) -> String {
+    match found {
+        1 => Str::ScanRunningOneStatus.text().to_owned(),
+        n => Str::ScanRunningStatus.with_count(n),
+    }
+}
+
+/// The status line when the scan has finished with `photos` photos.
+#[must_use]
+pub fn scan_done_status(photos: u64) -> String {
+    match photos {
+        1 => Str::ScanDoneOneStatus.text().to_owned(),
+        n => Str::ScanDoneStatus.with_count(n),
     }
 }
 

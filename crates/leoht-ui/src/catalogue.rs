@@ -9,9 +9,9 @@ use crate::grid_panel::{self, GridAsk};
 use crate::lru::ByteLru;
 use crate::photos::FolderPhotos;
 
-/// Draws the window-level screen for `kind`.
+/// Draws the window-level screen for `kind`, with every button shown.
 pub fn error_screen(ui: &mut egui::Ui, kind: ErrorKind) {
-    let _ = crate::central::error(ui, kind);
+    let _ = crate::central::error(ui, kind, |_: Action| true);
 }
 
 /// Draws the empty screen `state`, with every offer shown.

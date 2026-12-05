@@ -2,50 +2,17 @@
 //! scan is, and the questions to send to the backend. No drawing here, so it is tested without
 //! a window; the generation rule (ADR-0010) is enforced here.
 
-use std::path::{Path, PathBuf};
-
+use camino::{Utf8Path, Utf8PathBuf};
 use leoht_backend::{Command, Event};
+
+#[path = "session_state.rs"]
+mod state;
 use leoht_ui_model::tree::diff;
 
 use crate::photos::FolderPhotos;
 use leoht_ui_model::{Action, ErrorKind, FolderTree, Sort, Str, TreeEffect, TreeView};
-
-/// How far looking through the folder has got.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Scan {
-    /// Still looking; `found` photo files so far.
-    Running {
-        /// Photo files found so far.
-        found: usize,
-    },
-    /// Finished.
-    Done {
-        /// Photos in the library.
-        photos: u64,
-        /// Of those, files that cannot be shown.
-        damaged: u64,
-    },
-}
-
-/// What the main area shows.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum View {
-    /// Waiting for the first folder list.
-    Loading,
-    /// The folder could not be opened.
-    Error(ErrorKind),
-    /// No photos anywhere in the chosen folder.
-    LibraryEmpty,
-    /// The selected folder has no photos of its own.
-    FolderEmpty,
-    /// The selected folder and how many photos it has.
-    Folder {
-        /// Its name on screen.
-        name: String,
-        /// Photos directly in it.
-        photos: usize,
-    },
-}
+use state::{Failure, first_with_photos, opening_of};
+pub use state::{Scan, View};
 
 /// One opened folder.
 #[derive(Debug)]
@@ -54,37 +21,48 @@ pub struct Session {
     root_name: String,
     sort: Sort,
     tree: Option<TreeView>,
-    /// The folder to select when the first list arrives (remembered from last time).
+    /// The folder remembered from last time, still to be selected when the scan finds it.
     wanted: Option<String>,
+    /// True while the selection is one Leoht chose, not the user (the remembered folder may
+    /// still replace it).
+    chosen_by_default: bool,
     scan: Scan,
+    /// Which opening this session is (see `leoht_backend` **Openings**): news from others is
+    /// dropped.
+    opening: u64,
     generation: u64,
     count: Option<usize>,
     notice: Option<Str>,
-    error: Option<ErrorKind>,
+    error: Option<Failure>,
     photos: Option<FolderPhotos>,
 }
 
 impl Session {
     /// Starts a session for `root` (a folder on disk) and returns the command that opens it.
-    /// `selected` is the folder inside it to show first, if it is still there.
+    /// `selected` is the folder inside it to show first, if it is still there. `opening` must be
+    /// larger than the opening and every generation of any earlier session: this session's
+    /// generations start from it, so no answer meant for an earlier one can match.
     #[must_use]
     pub fn open(
         root: &str,
         cache_dir: Option<String>,
         sort: Sort,
         selected: Option<String>,
+        opening: u64,
     ) -> (Self, Command) {
-        let root_name = Path::new(root)
+        let root_name = Utf8Path::new(root)
             .file_name()
-            .map_or_else(|| root.to_owned(), |n| n.to_string_lossy().into_owned());
+            .map_or_else(|| root.to_owned(), str::to_owned);
         let session = Self {
             root: root.to_owned(),
             root_name,
             sort,
             tree: None,
             wanted: selected,
+            chosen_by_default: false,
             scan: Scan::Running { found: 0 },
-            generation: 0,
+            opening,
+            generation: opening,
             count: None,
             notice: None,
             error: None,
@@ -93,11 +71,25 @@ impl Session {
         let command = Command::Open {
             root: root.to_owned(),
             cache_dir,
+            opening,
         };
         (session, command)
     }
 
-    /// The folder on disk, as the operating system writes it.
+    /// A session for a folder that cannot be opened at all (its path is not valid UTF-8, so it
+    /// cannot be handed on unchanged): only the error screen, which offers another folder.
+    /// `opening` is used up so later sessions still count on from it.
+    #[must_use]
+    pub fn not_opened(kind: ErrorKind, opening: u64) -> Self {
+        let (mut session, _) = Self::open("", None, Sort::default(), None, opening);
+        session.error = Some(Failure {
+            kind,
+            generation: None,
+        });
+        session
+    }
+
+    /// The folder on disk, as the operating system writes it (empty if it was never opened).
     #[must_use]
     pub fn root(&self) -> &str {
         &self.root
@@ -125,6 +117,12 @@ impl Session {
     #[must_use]
     pub const fn scan(&self) -> Scan {
         self.scan
+    }
+
+    /// The remembered folder not found yet (it is selected when the scan finds it).
+    #[must_use]
+    pub fn pending_selection(&self) -> Option<&str> {
+        self.wanted.as_deref()
     }
 
     /// The current generation: answers for any other are stale.
@@ -164,23 +162,24 @@ impl Session {
     /// The window-level error to show, if any. Errors about one photo are drawn on its tile
     /// instead and never appear here.
     #[must_use]
-    pub const fn error(&self) -> Option<ErrorKind> {
-        self.error
+    pub fn error(&self) -> Option<ErrorKind> {
+        self.error.map(|f| f.kind)
     }
 
     /// What the main area shows.
     #[must_use]
     pub fn view(&self) -> View {
-        let Some(tree) = &self.tree else {
-            return match (self.error, self.scan) {
-                (Some(kind), _) => View::Error(kind),
-                (None, Scan::Done { .. }) => View::LibraryEmpty,
-                (None, Scan::Running { .. }) => View::Loading,
+        // An error is shown even with a folder list on screen (the list stays beside it), so a
+        // failure is never hidden behind what was read before it.
+        if let Some(failure) = self.error {
+            return View::Error(failure.kind);
+        }
+        let Some(tree) = self.tree.as_ref().filter(|t| !t.tree().is_empty()) else {
+            return match self.scan {
+                Scan::Done { .. } => View::LibraryEmpty,
+                Scan::Running { .. } => View::Loading,
             };
         };
-        if tree.tree().is_empty() {
-            return View::LibraryEmpty;
-        }
         let Some(node) = tree.selected().and_then(|p| tree.tree().node(p)) else {
             return View::Loading;
         };
@@ -197,6 +196,10 @@ impl Session {
 
     /// Takes in one event from the backend and returns what to ask next.
     pub fn on_event(&mut self, event: Event) -> Vec<Command> {
+        // News about a folder opened before this one (0 is the backend itself, owned by none).
+        if opening_of(&event).is_some_and(|o| o != self.opening && o != 0) {
+            return Vec::new();
+        }
         match event {
             Event::Opened { .. } => {
                 self.error = None;
@@ -206,11 +209,16 @@ impl Session {
                 self.scan = Scan::Running { found };
                 Vec::new()
             }
-            Event::ScanFinished { photos, damaged } => {
+            Event::ScanFinished {
+                photos, damaged, ..
+            } => {
                 self.scan = Scan::Done { photos, damaged };
+                // A whole scan worked, so the folder as a whole is fine again.
+                self.error = self.error.filter(|f| f.generation.is_some());
+                self.give_up_wanted();
                 Vec::new()
             }
-            Event::Folders { folders } => self.take_folders(folders),
+            Event::Folders { folders, .. } => self.take_folders(folders),
             Event::Count {
                 folder,
                 generation,
@@ -258,7 +266,7 @@ impl Session {
                 // A failed question from a view the user has left is as stale as its answer.
                 let stale = generation.is_some_and(|g| g != self.generation);
                 if !kind.is_tile() && !stale {
-                    self.error = Some(kind);
+                    self.error = Some(Failure { kind, generation });
                 }
                 Vec::new()
             }
@@ -297,8 +305,9 @@ impl Session {
     }
 
     fn take_folders(&mut self, folders: Vec<leoht_ui_model::FolderStat>) -> Vec<Command> {
+        // A list read again says nothing about whether a failed scan or save recovered, so it
+        // never clears an error.
         let fresh = FolderTree::build(folders, &self.root_name, self.sort);
-        self.error = None;
         let before = self
             .tree
             .as_ref()
@@ -314,19 +323,19 @@ impl Session {
             }
             None => self.tree.insert(TreeView::new(fresh)),
         };
-        // Nothing selected yet (the first list, or every list so far was empty): the remembered
-        // folder if it is there, else the top folder. The wish is kept until it can be met.
-        if view.selected().is_none() {
-            let wanted = self
-                .wanted
-                .clone()
-                .unwrap_or_else(|| first_with_photos(view));
-            if view.select(&wanted) == TreeEffect::Nothing {
-                view.select("");
-            }
-            if view.selected().is_some() {
-                self.wanted = None;
-            }
+        // The remembered folder as soon as the scan finds it, unless the user has chosen one
+        // since; until then (and if it never comes) the first folder with photos of its own.
+        let unchosen = view.selected().is_none() || self.chosen_by_default;
+        if let Some(wanted) = self.wanted.as_deref().filter(|_| unchosen)
+            && view.select(wanted) != TreeEffect::Nothing
+        {
+            self.wanted = None;
+            self.chosen_by_default = false;
+        } else if view.selected().is_none()
+            && let Some(first) = first_with_photos(view)
+        {
+            view.select(&first);
+            self.chosen_by_default = true;
         }
         if view.selected().map(str::to_owned) == before {
             // Same folder, but its photos may have changed: ask again in the same generation.
@@ -376,17 +385,31 @@ impl Session {
 
     /// The selected folder as a path on disk.
     #[must_use]
-    pub fn selected_on_disk(&self) -> Option<PathBuf> {
+    pub fn selected_on_disk(&self) -> Option<Utf8PathBuf> {
         let selected = self.tree.as_ref()?.selected()?;
-        let mut path = PathBuf::from(&self.root);
+        let mut path = Utf8PathBuf::from(&self.root);
         for part in selected.split('/').filter(|p| !p.is_empty()) {
             path.push(part);
         }
         Some(path)
     }
 
+    /// The remembered folder is not coming: the scan has finished without it.
+    fn give_up_wanted(&mut self) {
+        let found = self
+            .wanted
+            .as_deref()
+            .is_some_and(|w| self.tree.as_ref().is_some_and(|t| t.tree().contains(w)));
+        if !found {
+            self.wanted = None;
+        }
+    }
+
+    /// After something the user did in the list: their choice replaces any remembered one.
     fn after(&mut self, effect: TreeEffect) -> Vec<Command> {
         if effect == TreeEffect::Selected {
+            self.wanted = None;
+            self.chosen_by_default = false;
             self.selection_changed()
         } else {
             Vec::new()
@@ -398,6 +421,8 @@ impl Session {
         self.generation += 1;
         self.count = None;
         self.photos = None;
+        // A question about the folder left behind no longer matters.
+        self.error = self.error.filter(|f| f.generation.is_none());
         let mut commands = vec![Command::CancelOlderThan {
             generation: self.generation,
         }];
@@ -416,16 +441,6 @@ impl Session {
             .into_iter()
             .collect()
     }
-}
-
-/// The first folder in the list, as shown, that has photos of its own (so the first screen
-/// after opening shows photos, not "No photos here"); the top folder if none is shown.
-fn first_with_photos(view: &TreeView) -> String {
-    view.rows()
-        .into_iter()
-        .find(|row| view.tree().node(&row.path).is_some_and(|n| n.direct > 0))
-        .map(|row| row.path)
-        .unwrap_or_default()
 }
 
 #[cfg(test)]

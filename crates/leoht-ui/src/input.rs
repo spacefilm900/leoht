@@ -71,6 +71,15 @@ pub fn actions_this_frame(ctx: &egui::Context, focus: Scope) -> Vec<Action> {
     })
 }
 
+/// egui moves its own keyboard focus between widgets while the frame is drawn, so Tab would
+/// also ring a menu title. Leoht keeps its own focus (folder list or grid); call this at the
+/// end of a frame in which a Leoht key was used to drop egui's (UX-007).
+pub fn drop_widget_focus(ctx: &egui::Context) {
+    if let Some(id) = ctx.memory(egui::Memory::focused) {
+        ctx.memory_mut(|memory| memory.surrender_focus(id));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -8,7 +8,7 @@ use leoht_ui_model::prefs::{TILE_SIZE_MAX, TILE_SIZE_MIN};
 use leoht_ui_model::strings::photo_count;
 use leoht_ui_model::{Action, Str};
 
-use super::LeohtApp;
+use super::{FocusWas, LeohtApp};
 use crate::grid_panel::{self, GridAsk};
 use crate::loader::{Loader, UPLOADS_PER_FRAME};
 use crate::photos::Tile;
@@ -135,6 +135,9 @@ impl LeohtApp {
             last_scroll: self.grid_scroll,
         };
         let out = grid_panel::draw(ui, folder_photos, &mut self.textures, ask);
+        if out.has_focus {
+            self.focus_was = FocusWas::InOurLists;
+        }
         if let Some(index) = out.clicked {
             self.grid_selected = Some(index);
             self.grid_focused = true;

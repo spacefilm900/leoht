@@ -31,6 +31,7 @@ pub enum WriterMsg {
     Open {
         root: String,
         cache_dir: Option<String>,
+        opening: u64,
     },
     /// Look through the open folder again.
     Rescan,
@@ -41,8 +42,8 @@ pub enum WriterMsg {
 }
 
 struct Open {
-    /// Which opening this is: counts up with every `Open`, so late results from a library
-    /// opened earlier are recognised.
+    /// Which opening this is (the front end's number from `Command::Open`), so late results
+    /// from a library opened earlier are recognised.
     epoch: u64,
     library: Library,
     /// Kept so the workers stay alive while the library is open.
@@ -53,6 +54,7 @@ fn scan(open: &mut Open, query: &Sender<QueryMsg>, emit: &Emitter) {
     let mut last_reload: Option<Instant> = None;
     let result = open.library.scan(|progress| {
         emit.emit(Event::Scanning {
+            opening: open.epoch,
             found: progress.found,
             committed: progress.committed,
         });
@@ -76,8 +78,13 @@ fn scan(open: &mut Open, query: &Sender<QueryMsg>, emit: &Emitter) {
                 .map(|photos| (photos, summary.damaged))
                 .map_err(|e| (ErrorKind::WorkspaceUnavailable, e.to_string()))
         }) {
-        Ok((photos, damaged)) => emit.emit(Event::ScanFinished { photos, damaged }),
+        Ok((photos, damaged)) => emit.emit(Event::ScanFinished {
+            opening: open.epoch,
+            photos,
+            damaged,
+        }),
         Err((kind, detail)) => emit.emit(Event::Failed {
+            opening: open.epoch,
             generation: None,
             kind,
             detail,
@@ -97,6 +104,7 @@ fn open(
         Ok(library) => library,
         Err(e) => {
             emit.emit(Event::Failed {
+                opening: epoch,
                 generation: None,
                 kind: error_kind(&e),
                 detail: e.to_string(),
@@ -111,6 +119,7 @@ fn open(
         Ok(service) => Arc::new(service),
         Err(e) => {
             emit.emit(Event::Failed {
+                opening: epoch,
                 generation: None,
                 kind: error_kind(&e),
                 detail: e.to_string(),
@@ -122,6 +131,7 @@ fn open(
         // Without the pump no thumbnail would ever arrive: report it, and stop the new
         // workers (dropping the service) instead of announcing a working folder.
         emit.emit(Event::Failed {
+            opening: epoch,
             generation: None,
             kind: ErrorKind::Unexpected,
             detail: format!("thread_not_started: {e}"),
@@ -134,6 +144,7 @@ fn open(
         service: Arc::clone(&service),
     });
     emit.emit(Event::Opened {
+        opening: epoch,
         root: root.to_owned(),
     });
     Some(Open {
@@ -152,7 +163,6 @@ pub fn run(
     emit: &Emitter,
 ) {
     let mut current: Option<Open> = None;
-    let mut epoch = 0;
     // A message read while batching saves that was not a save: handled next, never dropped.
     let mut pending: Option<WriterMsg> = None;
     loop {
@@ -165,10 +175,13 @@ pub fn run(
         };
         match message {
             WriterMsg::Stop => return,
-            WriterMsg::Open { root, cache_dir } => {
+            WriterMsg::Open {
+                root,
+                cache_dir,
+                opening,
+            } => {
                 drop(current.take()); // stop the old workers before starting new ones
-                epoch += 1;
-                current = open(epoch, &root, cache_dir.as_deref(), query, writer, emit);
+                current = open(opening, &root, cache_dir.as_deref(), query, writer, emit);
                 match current.as_mut() {
                     Some(c) => scan(c, query, emit),
                     // The old library is closed here, so the query thread lets it go too: both
@@ -197,6 +210,7 @@ pub fn run(
                     .and_then(|photos| c.library.catalog_mut().upsert_photos(&photos));
                 if let Err(e) = saved {
                     emit.emit(Event::Failed {
+                        opening: c.epoch,
                         generation: None,
                         kind: ErrorKind::WorkspaceUnavailable,
                         detail: e.to_string(),
@@ -254,7 +268,15 @@ fn batch_saves(
 impl From<Command> for Option<WriterMsg> {
     fn from(command: Command) -> Self {
         match command {
-            Command::Open { root, cache_dir } => Some(WriterMsg::Open { root, cache_dir }),
+            Command::Open {
+                root,
+                cache_dir,
+                opening,
+            } => Some(WriterMsg::Open {
+                root,
+                cache_dir,
+                opening,
+            }),
             Command::Rescan => Some(WriterMsg::Rescan),
             _ => None,
         }
