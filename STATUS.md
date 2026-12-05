@@ -17,6 +17,8 @@ FR-FND-07 baselines. File watching (FR-LIB-02) is merged (PR #8, ADR-0007 accept
 
 G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes: `docs/process/narratives/phase-1-scanner-and-index.md`.
 
+**Follow-ups recorded from review (2026-12-05):** typed paths in the UI model (`Preferences` path fields and the `BrowseSource` folder and photo identities: camino / `RelPath`) are deferred to sub-phase 2.3, when the scalable engine replaces the 2.1 interface (CodeRabbit on PR #22; reasons in the threads there).
+
 ## Phases
 | Phase | Scope (from LEOHT_PLAN.md) | State |
 |-------|----------------------------|-------|

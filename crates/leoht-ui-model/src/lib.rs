@@ -6,7 +6,29 @@
 //! later native front end would draw the same thing. Everything exposed here is plain data
 //! (strings, numbers, enums, vectors) so it can cross a language boundary.
 //!
-//! The crate is empty on purpose at this point: the boundary check lands first, so that nothing
-//! added later can break the rule unnoticed. The string table, the error and empty-state tables,
-//! the action and key table, preferences, grid layout, the `BrowseSource` trait and the folder-tree
-//! model follow in small steps (`docs/process/phase-2-plan.md`, PRs 4 and 6).
+//! * [`strings`]: every word the user can read, with the plain-wording lint (FR-FND-12, FR-FND-15).
+//! * [`actions`] and [`keys`]: the one table of what can be done, where, and by which key.
+//! * [`errors`] and [`empty_states`]: what the user sees when something is wrong or missing, each
+//!   with a plain explanation and a way forward (FR-FND-15, FR-BRW-10).
+//! * [`prefs`]: remembered view state (FR-BRW-11).
+//! * [`grid`]: grid layout arithmetic, with no drawing (FR-BRW-02).
+//! * [`source`]: the [`BrowseSource`] trait the UI reads photos through, and a fake for tests.
+//!
+//! The folder-tree model follows in its own step (`docs/process/phase-2-plan.md`, PR 6).
+
+pub mod actions;
+pub mod empty_states;
+pub mod errors;
+pub mod grid;
+pub mod keys;
+pub mod prefs;
+pub mod sort;
+pub mod source;
+pub mod strings;
+
+pub use actions::{Action, ActionInfo, Menu, Route, Scope};
+pub use errors::{ErrorInfo, ErrorKind};
+pub use keys::{Key, KeyName};
+pub use sort::{Sort, SortKey};
+pub use source::{BrowseSource, FolderEntry, PhotoEntry, SourceError};
+pub use strings::Str;
