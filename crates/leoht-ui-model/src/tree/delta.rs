@@ -3,7 +3,9 @@
 //! The backend works out which folders a batch of changes touched, builds the new stats for
 //! them and sends a [`TreeDelta`]; the front end applies it to its tree in place, so what is
 //! open and selected stays as it was ([`super::TreeView::apply`]). The rule the tests hold it to:
-//! applying `diff(old, new)` to `old` gives exactly `new`.
+//! for two trees with the same top-folder name and sort, applying `diff(old, new)` to `old`
+//! gives exactly `new`. A delta is about folders only: the name and the sort belong to the
+//! view and never travel in it.
 
 use super::{FolderStat, FolderTree};
 
@@ -27,7 +29,9 @@ impl TreeDelta {
     }
 }
 
-/// What to apply to `old` to get `new`. Both lists are in path order.
+/// What to apply to `old` to get `new`. Both lists are in path order. Only the folders are
+/// compared: `old` keeps its own top-folder name and sort, so `apply` gives `new` exactly only
+/// when the two trees share them.
 #[must_use]
 pub fn diff(old: &FolderTree, new: &FolderTree) -> TreeDelta {
     let removed = old
