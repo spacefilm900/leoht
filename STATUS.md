@@ -1,6 +1,6 @@
 # Leoht status
 
-_Last updated: 2026-12-02 by Leoht Master. Update this file in every PR that moves a gate._
+_Last updated: 2026-12-05 by Leoht Master. Update this file in every PR that moves a gate._
 
 ## Now
 **Phase 0 — scaffold.** The public repo `spacefilm900/leoht` exists and the scaffold PR #1 is merged to `main` (2026-11-27). CI is green on macOS (`macos-15`, Apple Silicon), Linux and
@@ -10,21 +10,36 @@ _Last updated: 2026-12-02 by Leoht Master. Update this file in every PR that mov
 merged to `main` (2026-11-28, Keith's "do merge"): PR #4 scanner, metadata and catalog index (ADR-0006 accepted);
 PR #5 thumbnails, the CLI (`docs/cli.md`), the no-network test and the HEIC trial check; PR #6 volume tests and first
 FR-FND-07 baselines. File watching (FR-LIB-02) is merged (PR #8, ADR-0007 accepted 2026-11-29); the Gt-LIB trial (PR #9, ADR-0008 accepted 2026-11-29) is merged; its zip is published, for Keith only, as the GitHub pre-release `trial-gt-lib-1` (https://github.com/spacefilm900/leoht/releases/tag/trial-gt-lib-1) built from the merged `main`. Keith's feedback comes through the Leoht Master chat; signing and notarisation are required before anyone else tries it.
-**Phase 2 — viewer and grid UI: plan accepted, 2.0 spikes merged (#19, #20), 2.1 thin engine in progress** (Keith approved the planning on 2026-12-01, t61u, after asking when he will see the UI, and accepted the plan and ADR-0010 the same day, t77u). The plan has seven sub-phases and about 30 PRs (was 27: one usability review-and-fixes PR per slice), with a first trial on Keith's own photos (folder tree and thumbnail grid) after about eleven, then a viewer trial and a keyboard-and-selection trial. **Keith decided on 2026-12-01 (t70u to t74u):** egui is the first UI (chosen for speed, not native feel), and a native Swift UI on the same Rust engine follows as Phase 5b, as a test of the engine and UI separation (FR-MAC-09); a CI check keeps the model and engine crates free of GUI crates from 2.1; a new requirement FR-FND-15 says the UI must be easy to understand and use; and a periodic AI usability review runs at each trial and phase exit (`docs/process/usability-review.md`). **His three answers (2026-12-01, t75u to t77u):** the early thin slice first, then the scalable engine; iPhone HEIC photos show as clear placeholder tiles in the trials; the trial opens his real folder in place, read-only, with the sample photos as the fall-back. The two-row prefetch margin in FR-BRW-02 is accepted. Spike PRs (2.0) are opened one at a time and are not merged without his approval. Details: `docs/process/phase-2-plan.md`, `docs/adr/0010-ui-architecture.md`, `docs/process/phase-2-test-strategy.md`, `docs/process/trials/gt-brw.md`.
+**Phase 2 — viewer and grid UI: plan accepted, 2.0 spikes merged (#19, #20), 2.1 thin engine merged (#21 to #25), 2.2 Slice A merged (#30 to #34)** (Keith approved the planning on 2026-12-01, t61u, after asking when he will see the UI, and accepted the plan and ADR-0010 the same day, t77u). 2.1 and Slice A landed on 2026-12-05 (t87u). Gt-BRW-1 is published to Keith only as pre-release `trial-gt-brw-1`; the usability verdict is pending the independent review (see the Slice A entry below). The plan has seven sub-phases and about 30 PRs (was 27: one usability review-and-fixes PR per slice), with a first trial on Keith's own photos (folder tree and thumbnail grid) after about eleven, then a viewer trial and a keyboard-and-selection trial. **Keith decided on 2026-12-01 (t70u to t74u):** egui is the first UI (chosen for speed, not native feel), and a native Swift UI on the same Rust engine follows as Phase 5b, as a test of the engine and UI separation (FR-MAC-09); a CI check keeps the model and engine crates free of GUI crates from 2.1; a new requirement FR-FND-15 says the UI must be easy to understand and use; and a periodic AI usability review runs at each trial and phase exit (`docs/process/usability-review.md`). **His three answers (2026-12-01, t75u to t77u):** the early thin slice first, then the scalable engine; iPhone HEIC photos show as clear placeholder tiles in the trials; the trial opens his real folder in place, read-only, with the sample photos as the fall-back. The two-row prefetch margin in FR-BRW-02 is accepted. Spike PRs (2.0) are opened one at a time and are not merged without his approval. Details: `docs/process/phase-2-plan.md`, `docs/adr/0010-ui-architecture.md`, `docs/process/phase-2-test-strategy.md`, `docs/process/trials/gt-brw.md`.
 **2026-12-02:** Google Chrome's Modern Web Guidance was evaluated and not adopted (no web UI exists or is planned); see `LEOHT_PLAN.md`.
 
 **2026-12-02:** Three Superpowers skills were evaluated; verification-before-completion and systematic-debugging were adopted, and test-driven-development was adapted, as `docs/process/agent-practices/`. The Superpowers plugin was not installed.
 
 G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes: `docs/process/narratives/phase-1-scanner-and-index.md`.
 
-**Follow-ups recorded from review (2026-12-05):** typed paths in the UI model (`Preferences` path fields and the `BrowseSource` folder and photo identities: camino / `RelPath`) are deferred to sub-phase 2.3, when the scalable engine replaces the 2.1 interface (CodeRabbit on PR #22; reasons in the threads there).
+**Follow-ups recorded from review (2026-12-05):** typed paths in the UI model (`Preferences` path fields and the `BrowseSource` folder and photo identities: camino / `RelPath`) are deferred to sub-phase 2.3, when the scalable engine replaces the 2.1 interface (CodeRabbit on PR #22; reasons in the threads there). The same follow-up covers the app's start-up path contract (`Places`, `Clues`, `StartOptions` stay `std::path` at the OS boundary and are checked for UTF-8 once in `LeohtApp::open`, never converted lossily) and the folder paths in `TreeInput` (CodeRabbit on PR #30).
+
+**Slice A and Gt-BRW-1 (2026-12-05, Keith's t87u: "do all merges and actions 3 and 4"):** the app shell, the photo grid and the trial package are built (Slice A PRs 7 to 9), the first usability review is done and its majors fixed (PR 10; [`docs/process/usability/`](docs/process/usability/)), and the trial checklist is written ([`docs/process/trials/gt-brw-1-checklist.md`](docs/process/trials/gt-brw-1-checklist.md)). The trial zip is built and rehearsed on a macOS 15 CI runner; it is for Keith only (unsigned, ad-hoc), and signing is needed before anyone else tries it.
+
+Merged on 2026-12-05, each after CodeRabbit's review was addressed and CI OK was green:
+* #21 to #25 (sub-phase 2.1)
+* #30 app shell (afd888c)
+* #31 grid (2463473)
+* #32 trial package (cb30cbf)
+* #33 usability fixes (3177960)
+* #34 these trial docs
+
+The usability review is a **builder pass only**, so its hand-off verdict is **pending an independent code-free review**: no independent reviewer was available. Keith asked for his build to be published anyway. It is published as the pre-release [`trial-gt-brw-1`](https://github.com/spacefilm900/leoht/releases/tag/trial-gt-brw-1), built from main by the `ui-trial-zip` job. The Gt-BRW-1 trial issue carries his steps and asks him to accept the builder pass or wait. Open:
+* the independent review, including U5's recovery paths
+* Keith's verdict
+* the noisy advisory Volume job on CI
 
 ## Phases
 | Phase | Scope (from LEOHT_PLAN.md) | State |
 |-------|----------------------------|-------|
 | 0 | Repo structure, data model, ADRs, CI skeleton, test harness, quality standards | **Done** (PRs #1–#3 merged; G0a cleared 2026-11-28 as a working name) |
 | 1 | Scanner & index, JPEG/PNG/HEIC/RAW, EXIF, thumbnails, SQLite + watch, CLI demo, volume tests 1k–10k | **In progress** (part one merged: PRs #4–#6; folder watching #8 and the Gt-LIB trial build #9 merged; the trial is published for Keith only and passed) |
-| 2 | Viewer & grid UI (egui first; native Swift UI later as 5b) | **Plan accepted 2026-12-01** (PR #18): plan, ADR-0010 (Accepted), test strategy, usability review process and trial plan are merged; the 2.0 spikes are merged (#19 `leoht-ui` skeleton, #20 colour, accessibility and snapshot findings; reports in `docs/process/spikes/`); 2.1 (thin engine) is built as five open PRs, none merged: #21 `check-ui-boundary`, #22 `leoht-ui-model` (strings, actions and keys, errors, grid arithmetic, browse source), #23 on-demand thumbnail service, #24 `leoht-backend` (writer, query and pump threads), #25 folder-tree model; the window is a skeleton only. See `docs/process/phase-2-plan.md` |
+| 2 | Viewer & grid UI (egui first; native Swift UI later as 5b) | **Plan accepted 2026-12-01** (PR #18): plan, ADR-0010 (Accepted), test strategy, usability review process and trial plan are merged; the 2.0 spikes are merged (#19 `leoht-ui` skeleton, #20 colour, accessibility and snapshot findings; reports in `docs/process/spikes/`); 2.1 (thin engine) is merged (#21 to #25: `check-ui-boundary`, `leoht-ui-model`, on-demand thumbnails, `leoht-backend`, folder-tree model); 2.2 Slice A is merged (#30 app shell, #31 grid, #32 trial package, #33 usability fixes, #34 trial docs), so the window shows the folder list and the photo grid. **Gt-BRW-1:** built and published to Keith only (pre-release `trial-gt-brw-1`); the usability verdict is pending the independent review. See `docs/process/phase-2-plan.md` |
 | 3 | Non-destructive edit engine | Not started |
 | 4 | Stars, captions, tags, albums, search | Not started |
 | 5 | Mac polish & packaging | Not started |
