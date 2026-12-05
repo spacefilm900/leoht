@@ -78,7 +78,13 @@ impl CatalogSource {
     pub fn update(&mut self, photos: Vec<Photo>) {
         for photo in photos {
             let key = photo.path.as_str().to_owned();
-            if !self.rows.contains_key(&key) {
+            // Only for the same file as the snapshot has: a row learned from a file that has
+            // changed (or gone) since would bring back the old size and date.
+            if !self
+                .rows
+                .get(&key)
+                .is_some_and(|row| same_file(row, &photo))
+            {
                 continue;
             }
             if let Some(list) = self.by_folder.get_mut(&folder_of(&photo))
@@ -93,6 +99,13 @@ impl CatalogSource {
             .unwrap_or_else(PoisonError::into_inner)
             .clear();
     }
+}
+
+/// True if two rows describe the same state of one file (same size and modification time), so
+/// what was learned from one may be applied to the other.
+#[must_use]
+pub fn same_file(a: &Photo, b: &Photo) -> bool {
+    a.path == b.path && a.size_bytes == b.size_bytes && a.modified_unix_secs == b.modified_unix_secs
 }
 
 impl BrowseSource for CatalogSource {
@@ -128,5 +141,29 @@ impl BrowseSource for CatalogSource {
             list
         });
         Ok(list.iter().skip(start).take(len).cloned().collect())
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "test code")]
+mod tests {
+    use leoht_core::{ContentHash, PhotoFormat, RelPath};
+
+    use super::*;
+
+    fn photo(path: &str, size: u64) -> Photo {
+        Photo::new(RelPath::new(path).unwrap(), PhotoFormat::Jpeg, size, 0)
+    }
+
+    #[test]
+    fn an_update_for_a_file_that_has_changed_since_is_ignored() {
+        let mut source = CatalogSource::new(vec![photo("a.jpg", 2)]);
+        let mut learned = photo("a.jpg", 1);
+        learned.hash = Some(ContentHash::from_hex(&"ab".repeat(32)).unwrap());
+        source.update(vec![learned.clone()]);
+        assert_eq!(source.photo("a.jpg").unwrap().hash, None);
+        learned.size_bytes = 2;
+        source.update(vec![learned]);
+        assert!(source.photo("a.jpg").unwrap().hash.is_some());
     }
 }
