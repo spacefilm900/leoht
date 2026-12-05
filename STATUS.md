@@ -14,6 +14,8 @@ FR-FND-07 baselines. File watching (FR-LIB-02) is merged (PR #8, ADR-0007 accept
 
 G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes: `docs/process/narratives/phase-1-scanner-and-index.md`.
 
+**Slice A and Gt-BRW-1 (2026-12-05, Keith's t87u: "do all merges and actions 3 and 4"):** the app shell, the photo grid and the trial package are built (Slice A PRs 7 to 9), the first usability review is done and its majors fixed (PR 10; [`docs/process/usability/`](docs/process/usability/)), and the trial checklist is written ([`docs/process/trials/gt-brw-1-checklist.md`](docs/process/trials/gt-brw-1-checklist.md)). The trial zip is built and rehearsed on a macOS 15 CI runner; it is for Keith only (unsigned, ad-hoc), and signing is needed before anyone else tries it.
+
 ## Phases
 | Phase | Scope (from LEOHT_PLAN.md) | State |
 |-------|----------------------------|-------|
