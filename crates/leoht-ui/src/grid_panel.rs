@@ -4,6 +4,7 @@
 //! the reason from the error table (FR-BRW-10).
 
 use eframe::egui::{self, Align2, Color32, Rect, Role, Sense, Stroke, Vec2, WidgetInfo};
+use leoht_ui_model::Action;
 use leoht_ui_model::grid::{GridLayout, GridSpec, ScrollDirection, Visible};
 
 use crate::lru::ByteLru;
@@ -43,6 +44,8 @@ pub struct GridOut {
     pub scroll: f32,
     /// A photo the user clicked.
     pub clicked: Option<usize>,
+    /// A photo whose right-click menu asked for Show in Finder.
+    pub show_in_finder: Option<usize>,
     /// True if a tile holds the keyboard focus (the arrow keys are then the grid's).
     pub has_focus: bool,
 }
@@ -76,6 +79,7 @@ pub fn draw(
         ));
     }
     let mut clicked = None;
+    let mut show_in_finder = None;
     let mut has_focus = false;
     let mut seen = (
         Visible {
@@ -131,6 +135,15 @@ pub fn draw(
             if response.clicked() {
                 clicked = Some(index);
             }
+            response.context_menu(|ui| {
+                if ui
+                    .button(Action::RevealInFinder.info().label.text())
+                    .clicked()
+                {
+                    show_in_finder = Some(index);
+                    ui.close();
+                }
+            });
         }
         seen = (visible, scroll);
     });
@@ -139,6 +152,7 @@ pub fn draw(
         visible: seen.0,
         scroll: seen.1,
         clicked,
+        show_in_finder,
         has_focus,
     }
 }
@@ -160,7 +174,7 @@ fn paint_tile(
         .as_ref()
         .and_then(|p| textures.get(p))
         .map(|(t, _)| t.clone());
-    match (photos.tile(index), texture) {
+    let drawn = match (photos.tile(index), texture) {
         (Tile::Placeholder(kind), _) => {
             painter.rect_filled(picture, 4.0, visuals.extreme_bg_color);
             let text = kind.info().title.text();
@@ -172,22 +186,32 @@ fn paint_tile(
             );
             let at = picture.center() - galley.size() / 2.0;
             painter.galley(at, galley, visuals.text_color());
+            picture
         }
         (_, Some(texture)) => {
             let size = texture.size_vec2();
             let scale = (picture.width() / size.x).min(picture.height() / size.y);
-            let shown = Rect::from_center_size(picture.center(), size * scale);
+            // Sitting on the caption, so the name is right under its photo (UX-004).
+            let shown = Rect::from_min_size(
+                egui::pos2(
+                    picture.center().x - size.x * scale / 2.0,
+                    picture.bottom() - size.y * scale,
+                ),
+                size * scale,
+            );
             painter.image(
                 texture.id(),
                 shown,
                 Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
                 Color32::WHITE,
             );
+            shown
         }
         (_, None) => {
             painter.rect_filled(picture, 4.0, visuals.faint_bg_color);
+            picture
         }
-    }
+    };
     if selected {
         let colour = if focused {
             visuals.selection.stroke.color
@@ -195,7 +219,8 @@ fn paint_tile(
             visuals.weak_text_color()
         };
         painter.rect_stroke(
-            picture.expand(2.0),
+            // Around the photo as drawn, not its square cell (UX-004).
+            drawn.expand(2.0),
             5.0,
             Stroke::new(2.0, colour),
             egui::StrokeKind::Outside,

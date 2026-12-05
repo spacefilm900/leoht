@@ -203,13 +203,20 @@ pub struct SheetSection {
 /// by where it works. Sections with no keys are left out.
 #[must_use]
 pub fn shortcut_sheet() -> Vec<SheetSection> {
+    shortcut_sheet_for(|_| true)
+}
+
+/// The shortcut sheet for a build that can do only the actions `built` accepts, so the sheet
+/// never offers a key that does nothing (usability finding UX-003).
+#[must_use]
+pub fn shortcut_sheet_for(built: impl Fn(Action) -> bool) -> Vec<SheetSection> {
     Scope::ALL
         .into_iter()
         .filter_map(|scope| {
             let rows: Vec<SheetRow> = Action::ALL
                 .iter()
                 .map(|a| a.info())
-                .filter(|info| info.scope == scope)
+                .filter(|info| info.scope == scope && built(info.action))
                 .filter_map(|info| {
                     Some(SheetRow {
                         label: info.label,

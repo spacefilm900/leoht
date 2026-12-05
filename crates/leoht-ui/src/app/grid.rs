@@ -12,6 +12,7 @@ use super::{FocusWas, LeohtApp};
 use crate::grid_panel::{self, GridAsk};
 use crate::loader::{Loader, UPLOADS_PER_FRAME};
 use crate::photos::Tile;
+use crate::system;
 
 /// How much Larger and Smaller change the photo size, in points.
 const SIZE_STEP: u32 = 32;
@@ -109,6 +110,18 @@ impl LeohtApp {
         ui.add_space(4.0);
     }
 
+    /// What Show in Finder points at: the selected photo when the grid has the keyboard,
+    /// otherwise the selected folder.
+    pub(super) fn reveal_target(&self) -> Option<camino::Utf8PathBuf> {
+        let session = self.session.as_ref()?;
+        let photo = self
+            .grid_selected
+            .filter(|_| self.grid_focused)
+            .and_then(|index| session.photos()?.entry(index))
+            .map(|entry| session.on_disk(&entry.path));
+        photo.or_else(|| session.selected_on_disk())
+    }
+
     /// The folder heading, the size slider and the grid.
     pub(super) fn draw_grid(&mut self, ui: &mut egui::Ui, name: &str, photos: usize) {
         self.draw_header(ui, name, photos);
@@ -138,9 +151,16 @@ impl LeohtApp {
         if out.has_focus {
             self.focus_was = FocusWas::InOurLists;
         }
-        if let Some(index) = out.clicked {
+        if let Some(index) = out.clicked.or(out.show_in_finder) {
             self.grid_selected = Some(index);
             self.grid_focused = true;
+        }
+        if let Some(path) = out
+            .show_in_finder
+            .and_then(|index| folder_photos.entry(index))
+            .map(|entry| session.on_disk(&entry.path))
+        {
+            system::show_in_finder(path.as_std_path());
         }
         self.grid_scroll = out.scroll;
         let edge = edge_for(out.layout.cell, ui.ctx().pixels_per_point());
