@@ -18,7 +18,9 @@ shift
 REPORT=""
 [ "${1:-}" = "--report" ] && REPORT=$2
 ZIP=$(cd "$(dirname "$ZIP")" && pwd -P)/$(basename "$ZIP")
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/leoht-app-rehearsal.XXXXXX")
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/leoht-app-rehearsal.XXXXXX") || exit 1
+# The workspace goes on any exit; the record is copied to REPORT (outside it) first.
+trap 'rm -rf "$WORK"' EXIT
 HOME_DIR="$WORK/home"
 mkdir -p "$HOME_DIR/Downloads"
 FAILED=0
@@ -38,7 +40,12 @@ fi
 TRIAL="$HOME_DIR/Downloads/leoht-trial"
 APP_EXE="$TRIAL/Leoht.app/Contents/MacOS/leoht-ui"
 if [ "$(uname -s)" = Darwin ]; then
-    xattr -w com.apple.quarantine "0081;00000000;Safari;" "$TRIAL/Leoht.app" 2>/dev/null
+    if xattr -w com.apple.quarantine "0081;00000000;Safari;" "$TRIAL/Leoht.app" 2>"$WORK/qa" \
+        && xattr -p com.apple.quarantine "$TRIAL/Leoht.app" >/dev/null 2>&1; then
+        row "marked as downloaded (quarantine)" PASS "com.apple.quarantine set"
+    else
+        row "marked as downloaded (quarantine)" FAIL "could not set the mark: $(cat "$WORK/qa")"
+    fi
     archs=$(lipo -archs "$APP_EXE" 2>&1)
     [ "$archs" = arm64 ] && row "arm64 only" PASS "$archs" || row "arm64 only" FAIL "$archs"
     minos=$(vtool -show-build "$APP_EXE" 2>&1 | awk '/minos/ {print $2}')
@@ -48,10 +55,19 @@ if [ "$(uname -s)" = Darwin ]; then
     else
         row "ad-hoc signature valid after unzip" FAIL "$(cat "$WORK/cs")"
     fi
-    # The README's first-launch line, with `open` replaced by the smoke run.
-    if HOME="$HOME_DIR" sh -c 'xattr -dr com.apple.quarantine ~/Downloads/leoht-trial'; then
+    # The README's own first-launch line, with only its `open` part replaced by the smoke run.
+    readme_line=$(sed -n 's/^ *\(xattr -dr com.apple.quarantine .* && open .*\)$/\1/p' "$TRIAL/README.txt" 2>/dev/null | head -1)
+    first_part=${readme_line%% && open *}
+    opened=${readme_line##* && open }
+    if [ -z "$readme_line" ]; then
+        row "README xattr line" FAIL "no first-launch line in README.txt"
+    elif [ "$first_part" != "xattr -dr com.apple.quarantine ~/Downloads/leoht-trial" ] \
+        || [ "$opened" != "~/Downloads/leoht-trial/Leoht.app" ]; then
+        row "README xattr line" FAIL "unexpected line: $readme_line"
+    elif HOME="$HOME_DIR" sh -c "$first_part"; then
         left=$(xattr -lr "$TRIAL" 2>/dev/null | grep -c quarantine)
-        [ "$left" = 0 ] && row "README xattr line" PASS "no quarantine mark left" || row "README xattr line" FAIL "$left marks left"
+        [ "$left" = 0 ] && row "README xattr line" PASS "\`$first_part\`: no quarantine mark left" \
+            || row "README xattr line" FAIL "$left marks left"
     else
         row "README xattr line" FAIL "xattr failed"
     fi
@@ -60,7 +76,8 @@ else
 fi
 before=$(hashes "$TRIAL/samples")
 find "$HOME_DIR" -type f ! -path "$TRIAL/*" | sort > "$WORK/home-before"
-smoke=$(HOME="$HOME_DIR" "$APP_EXE" --smoke 2>&1)
+# No inherited folder overrides: the run must find its folders next to the app.
+smoke=$(env -u LEOHT_DATA_DIR -u LEOHT_CACHE_DIR -u LEOHT_SAMPLES_DIR HOME="$HOME_DIR" "$APP_EXE" --smoke 2>&1)
 case "$smoke" in
     *"smoke ok"*"samples opened true"*) row "first launch (--smoke, samples)" PASS "$smoke" ;;
     *) row "first launch (--smoke, samples)" FAIL "$smoke" ;;
@@ -77,6 +94,9 @@ else
     row "nothing written outside leoht-trial" FAIL "$(comm -13 "$WORK/home-before" "$WORK/home-after" | head -5 | tr '\n' ' ')"
 fi
 row "real window, Gatekeeper, folder dialog, a person" "NOT TESTED" "Keith's trial steps"
-[ -n "$REPORT" ] && cp "$OUT" "$REPORT"
+if [ -n "$REPORT" ] && ! cp "$OUT" "$REPORT"; then
+    echo "rehearse.sh: could not write the record to $REPORT" >&2
+    FAILED=1
+fi
 cat "$OUT"
 exit $FAILED
