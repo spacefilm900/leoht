@@ -222,6 +222,15 @@ fn the_selected_folder_on_disk_joins_the_root_and_the_path() {
 }
 
 #[test]
+fn a_photo_on_disk_joins_the_root_and_its_path() {
+    let session = opened();
+    assert_eq!(
+        session.on_disk("a/b/IMG_1.jpg"),
+        std::path::Path::new("/Users/k/Pictures/Trip/a/b/IMG_1.jpg")
+    );
+}
+
+#[test]
 fn an_empty_first_list_still_selects_the_top_folder_once_photos_arrive() {
     let (mut session, _) = Session::open("/p", None, Sort::default(), Some("a".to_owned()), 0);
     session.on_event(folders(&[]));

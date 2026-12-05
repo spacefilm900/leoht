@@ -292,7 +292,7 @@ impl LeohtApp {
             }
             Action::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Action::RevealInFinder => {
-                if let Some(path) = self.session.as_ref().and_then(Session::selected_on_disk) {
+                if let Some(path) = self.reveal_target() {
                     system::show_in_finder(path.as_std_path());
                 }
             }
@@ -404,7 +404,10 @@ impl LeohtApp {
         let mut tree_input = Vec::new();
         let mut tree_focus = false;
         if let Some(session) = &self.session {
-            egui::Panel::bottom("status").show(ui, |ui| ui.label(status_line(session.scan())));
+            // A folder that cannot be read has no scan to report (UX-001).
+            if !matches!(session.view(), View::Error(_)) {
+                egui::Panel::bottom("status").show(ui, |ui| ui.label(status_line(session.scan())));
+            }
             if let (Some(tree), true) = (session.tree(), self.prefs.sidebar_visible) {
                 egui::Panel::left("folders")
                     .resizable(true)
@@ -481,10 +484,10 @@ pub fn status_line(scan: Scan) -> String {
     match scan {
         Scan::Running { found } => scan_running_status(found as u64),
         Scan::Done { photos, damaged: 0 } => scan_done_status(photos),
-        Scan::Done { photos, damaged } => format!(
+        Scan::Done { photos, .. } => format!(
             "{} {}",
             scan_done_status(photos),
-            Str::ScanDamagedStatus.with_count(damaged)
+            Str::ScanDamagedStatus.text()
         ),
     }
 }
