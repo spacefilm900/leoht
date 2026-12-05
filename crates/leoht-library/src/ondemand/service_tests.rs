@@ -58,16 +58,19 @@ fn start(
     let (tx, rx) = mpsc::channel();
     let wakes = Arc::new(AtomicUsize::new(0));
     let counter = Arc::clone(&wakes);
-    let service = f.lib.start_thumb_service(
-        ServiceOptions {
-            workers: Some(workers),
-            queue_capacity: capacity,
-        },
-        tx,
-        Arc::new(move || {
-            counter.fetch_add(1, Ordering::SeqCst);
-        }),
-    );
+    let service = f
+        .lib
+        .start_thumb_service(
+            ServiceOptions {
+                workers: Some(workers),
+                queue_capacity: capacity,
+            },
+            tx,
+            Arc::new(move || {
+                counter.fetch_add(1, Ordering::SeqCst);
+            }),
+        )
+        .expect("the workers start");
     (service, rx, wakes)
 }
 
@@ -97,7 +100,10 @@ fn visible_photos_are_served_before_prefetch_and_the_newest_first() {
     service.request(job(&p[2], Priority::Prefetch, 1));
     service.request(job(&p[3], Priority::Visible, 1));
     service.resume();
-    let order: Vec<String> = collect(&rx, 4).into_iter().map(|r| r.key.path).collect();
+    let order: Vec<String> = collect(&rx, 4)
+        .into_iter()
+        .map(|r| r.key.path.as_str().to_owned())
+        .collect();
     let want: Vec<String> = [3, 1, 2, 0]
         .iter()
         .map(|i| p[*i].path.as_str().to_owned())
@@ -272,19 +278,19 @@ fn a_burst_of_requests_stays_inside_the_worker_queue_and_memory_limits() {
         service.request(job(photo, priority, 1));
         assert!(service.waiting() <= 10, "the line is capped");
     }
+    // Paused, so nothing is running: everything still waiting will be answered once.
+    let retained = service.waiting();
     service.resume();
     let budget = MemoryBudget::shared();
     let mut answered = 0;
-    while answered < photos.len() {
+    for _ in 0..retained {
         assert!(
             budget.in_use() <= budget.limit(),
             "decode memory stays within the budget"
         );
-        match rx.recv_timeout(Duration::from_millis(20)) {
-            Ok(_) => answered += 1,
-            Err(_) if service.wait_idle(Duration::from_millis(1)) => break,
-            Err(_) => {}
-        }
+        rx.recv_timeout(WAIT)
+            .expect("every retained job is answered");
+        answered += 1;
     }
     let stats = service.stats();
     assert!(stats.max_in_flight <= 2, "{stats:?}");
@@ -319,4 +325,34 @@ fn the_default_worker_count_leaves_the_interface_a_core() {
     assert!((1..=6).contains(&n));
     let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
     assert!(n <= cores.max(1));
+}
+
+#[test]
+fn waiting_with_the_longest_timeout_does_not_panic() {
+    let f = fixture(10);
+    let (service, _rx, _) = start(&f, 1, 10);
+    assert!(service.wait_idle(Duration::MAX));
+}
+
+#[test]
+fn a_wake_function_that_panics_does_not_stop_the_workers() {
+    let f = fixture(30);
+    let p = jpegs(&f, 3);
+    let (tx, rx) = mpsc::channel();
+    let service = f
+        .lib
+        .start_thumb_service(
+            ServiceOptions {
+                workers: Some(1),
+                queue_capacity: 10,
+            },
+            tx,
+            Arc::new(|| panic!("wake failed")),
+        )
+        .unwrap();
+    for (i, photo) in p.iter().enumerate() {
+        service.request(job(photo, Priority::Visible, i as u64 + 1));
+        let result = rx.recv_timeout(WAIT).expect("the worker is still serving");
+        assert_eq!(result.key.path, photo.path);
+    }
 }

@@ -22,6 +22,9 @@ pub enum LibraryError {
         /// Underlying error.
         source: std::io::Error,
     },
+    /// The thumbnail service could not start its worker threads.
+    #[error("cannot start the thumbnail workers: {0}")]
+    Workers(#[source] std::io::Error),
     /// No cache location could be determined (no home folder and no override).
     #[error("cannot find a cache folder: set LEOHT_CACHE_DIR or pass --cache-dir")]
     NoCacheDir,
