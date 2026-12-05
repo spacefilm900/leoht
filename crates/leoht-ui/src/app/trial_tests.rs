@@ -100,3 +100,24 @@ fn a_report_that_can_no_longer_come_shows_a_failure() {
     assert!(details.failed);
     assert!(details.text.is_none());
 }
+
+#[test]
+fn an_open_folder_without_a_working_folder_is_a_failed_check() {
+    let p = tempfile::tempdir().unwrap();
+    let mut f = facts(&utf8(&p), &utf8(&p), None);
+    f.data_dir = None;
+    let text = report(&f);
+    assert!(text.contains(Str::TrialCheckFailed.text()), "{text}");
+}
+
+#[test]
+fn a_folder_holding_the_working_folder_says_why_it_was_not_checked() {
+    let t = tempfile::tempdir().unwrap();
+    let trial = utf8(&t);
+    let data = trial.join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    let baseline = Arc::new(Baseline::default());
+    baseline.finish(false);
+    let text = report(&facts(&data, &trial, Some(baseline)));
+    assert!(text.contains(Str::TrialCheckOverlaps.text()), "{text}");
+}

@@ -60,6 +60,20 @@ fn the_sample_button_opens_the_samples_and_lists_their_folders() {
 }
 
 #[test]
+fn after_the_samples_scan_the_folder_list_counts_every_photo_and_lists_to_check() {
+    let fixture = fixture(true);
+    let mut harness = harness(&fixture.places);
+    harness.run();
+    harness.get_by_label(Str::OpenSamplesLabel.text()).click();
+    // What the walkthrough waits for before its first capture (the hang guard fails it); the
+    // click is handled in the next frame.
+    harness.run_steps(2);
+    step_until(&mut harness, |app| app.is_settled() && app.is_scanned());
+    harness.run_steps(3);
+    let _ = harness.get_by_label("to-check");
+}
+
+#[test]
 fn the_down_arrow_moves_to_the_next_folder() {
     let fixture = fixture(true);
     let mut harness = harness(&fixture.places);

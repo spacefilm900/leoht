@@ -115,6 +115,7 @@ strings! {
     TrialCheckUnchanged, Message, "unchanged (every file has the same size and date as when Leoht first opened it)";
     TrialCheckChanged, Message, "{count} files changed since Leoht first opened it";
     TrialCheckNotYet, Message, "not checked (no folder of your own has been opened yet)";
+    TrialCheckOverlaps, Message, "not checked (this folder holds Leoht's own working files; choose a folder outside leoht-trial)";
     TrialCheckFailed, Message, "could not be checked (the folder or Leoht's record of it could not be read)";
     TrialLineHeading, Title, "Leoht trial details";
     TrialLineBuild, Label, "Build";

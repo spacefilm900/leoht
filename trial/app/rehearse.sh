@@ -43,6 +43,7 @@ if [ "$(uname -s)" = Darwin ]; then
     if xattr -w com.apple.quarantine "0081;00000000;Safari;" "$TRIAL/Leoht.app" 2>"$WORK/qa" \
         && xattr -p com.apple.quarantine "$TRIAL/Leoht.app" >/dev/null 2>&1; then
         row "marked as downloaded (quarantine)" PASS "com.apple.quarantine set"
+        marked=1
     else
         row "marked as downloaded (quarantine)" FAIL "could not set the mark: $(cat "$WORK/qa")"
     fi
@@ -59,7 +60,9 @@ if [ "$(uname -s)" = Darwin ]; then
     readme_line=$(sed -n 's/^ *\(xattr -dr com.apple.quarantine .* && open .*\)$/\1/p' "$TRIAL/README.txt" 2>/dev/null | head -1)
     first_part=${readme_line%% && open *}
     opened=${readme_line##* && open }
-    if [ -z "$readme_line" ]; then
+    if [ "${marked:-0}" != 1 ]; then
+        row "README xattr line" FAIL "not tried: there was no quarantine mark to remove"
+    elif [ -z "$readme_line" ]; then
         row "README xattr line" FAIL "no first-launch line in README.txt"
     elif [ "$first_part" != "xattr -dr com.apple.quarantine ~/Downloads/leoht-trial" ] \
         || [ "$opened" != "~/Downloads/leoht-trial/Leoht.app" ]; then
