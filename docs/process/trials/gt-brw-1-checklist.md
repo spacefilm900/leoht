@@ -6,7 +6,9 @@ _The filled-in trial checklist ([template](../trial-checklist-template.md)); the
 About 10 minutes. You need a Mac with Apple silicon (M1 or newer), macOS 15 or newer, and a folder of your own photos. Nothing to install, no Rust, no Xcode.
 
 ## Get it and start it (T1, T2, T4)
-1. **Download:** click [leoht-trial-macos-arm64.zip](https://github.com/spacefilm900/leoht/releases/download/trial-gt-brw-1/leoht-trial-macos-arm64.zip). If you still have a folder called **leoht-trial** in Downloads from the first trial, drag that old folder to the Bin first, so the new one gets the same name. If Downloads now shows the zip rather than a folder, double-click the zip.
+1. **Before you download:** if you still have a folder called **leoht-trial** in Downloads from the first trial, drag that old folder to the Bin **now**. Otherwise the new one unpacks as **leoht-trial 2**, and the line in step 2 would open the old folder.
+   **Download:** click [leoht-trial-macos-arm64.zip](https://github.com/spacefilm900/leoht/releases/download/trial-gt-brw-1/leoht-trial-macos-arm64.zip). If Downloads shows the zip rather than a folder, double-click the zip.
+   *Already have a **leoht-trial 2**?* Drag the old **leoht-trial** to the Bin. Then rename **leoht-trial 2** to **leoht-trial**: click it once, press Return, type `leoht-trial` and press Return again.
 2. **Start:** open Terminal, paste this whole line and press Return:
 
    `xattr -dr com.apple.quarantine ~/Downloads/leoht-trial && open ~/Downloads/leoht-trial/Leoht.app`
@@ -22,7 +24,9 @@ About 10 minutes. You need a Mac with Apple silicon (M1 or newer), macOS 15 or n
 7. **Folders:** compare the list on the left with Finder. Anything missing, extra or in a strange order? Try **Sort by** Name, Date and Size, and **Reverse order**.
 8. **Keyboard only:** use the arrow keys in the folder list (Right opens a folder's inner folders, Left closes them), press **Tab** to move to the pictures and the arrow keys there. Press **⌘/** to see all the keys. Anything you could not do?
 9. **Show in Finder:** right-click a picture (or a folder) and choose **Show in Finder**. Did the right Finder window open?
-10. **Fallback and check:** click **File > Try the sample photos**, then the folder **to-check**: its two tiles say why they cannot be shown (on purpose). Then quit Leoht (⌘Q), open it again, choose **Help > Copy trial details**, and paste the result into our chat. It includes the line that says whether your folder's files are unchanged (it compares each file's size and modification time with when you first opened the folder).
+10. **Check, then fallback:**
+    * **Check:** with your own folder still open, quit Leoht (⌘Q) and open it again; it reopens your folder. Choose **Help > Copy trial details** and paste the result into our chat. Its "Your folder" line says whether your folder's files are unchanged: it compares each file's size and modification time with when Leoht first opened that folder, across every run since.
+    * **Fallback:** click **File > Try the sample photos**, then the folder **to-check**. Its two tiles say why they cannot be shown (on purpose).
 
 For each step, please also say: **could you tell what to do without help?** (yes / mostly / no), and where you hesitated.
 
