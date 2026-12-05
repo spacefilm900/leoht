@@ -17,7 +17,7 @@ About 10 minutes. You need a Mac with Apple silicon (M1 or newer), macOS 15 or n
    A window opens with **Choose a folder…** and **Try the sample photos**. *Could you tell what to do?* (yes / mostly / no)
 
 ## What to try (T3, T5, T6, T8)
-3. **Your own photos:** click **Choose a folder…** and pick a folder of your photos (a few hundred or more is ideal). Leoht only reads it: it never changes, moves or deletes a photo, and writes nothing beside your photos. Watch the folders appear on the left and the pictures fill in. How long until you saw your first pictures?
+3. **Your own photos:** click **Choose a folder…** and pick a folder of your photos (a few hundred or more is ideal). Leoht only reads it: it never changes, moves or deletes a photo, and writes nothing beside your photos. Watch the folders appear on the left and the pictures fill in. How long from when you started the download in step 1 until you saw your first pictures? (T8 is a first result within five minutes of starting the download.)
 4. **Scroll** fast from top to bottom twice. **Fast, OK or slow?** Did any picture look wrong (sideways, stretched, the wrong picture)? iPhone (HEIC) photos show a tile saying they are not supported in this trial; that is expected.
 5. **Size:** drag **Photo size** from small to large (or press ⌘+ and ⌘−). Are the pictures sharp at the largest size?
 6. **Colour:** open one of your photos in **Preview** and put it next to Leoht's picture of it at the largest size. Are the colours **the same, slightly different, or clearly different**? (A screenshot of both side by side helps if they differ.)
