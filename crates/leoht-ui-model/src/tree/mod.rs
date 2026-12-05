@@ -99,14 +99,16 @@ impl FolderTree {
     /// (the last wins).
     #[must_use]
     pub fn build(stats: impl IntoIterator<Item = FolderStat>, root_name: &str, sort: Sort) -> Self {
-        let stats = stats
+        // Last entry per path first, then drop the empty ones, so a later empty entry removes
+        // an earlier one.
+        let mut stats: BTreeMap<String, FolderStat> = stats
             .into_iter()
-            .filter(|s| s.photo_count > 0)
             .map(|s| {
                 let path = s.path.trim_matches('/').to_owned();
                 (path.clone(), FolderStat { path, ..s })
             })
             .collect();
+        stats.retain(|_, s| s.photo_count > 0);
         Self::from_parts(root_name.to_owned(), sort, stats)
     }
 

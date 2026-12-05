@@ -167,8 +167,8 @@ strings! {
     LibraryEmptyHint, Message, "There are no photos in this folder, or in the folders inside it. Choose a different folder.";
     FolderEmptyTitle, Title, "No photos here";
     FolderEmptyHint, Message, "This folder has no photos of its own. Pick another folder from the list.";
-    FolderGoneNotice, Message, "The folder you were looking at is no longer there, so Leoht moved to the folder around it.";
-    FolderGoneNothingLeft, Message, "The folder you were looking at is no longer there, and no other folder has photos.";
+    FolderGoneNotice, Message, "The folder you were looking at is no longer in the folder list, so Leoht moved to the folder around it.";
+    FolderGoneNothingLeft, Message, "The folder you were looking at is no longer in the folder list, and no other folder has photos.";
 
     // Errors: what happened, why, and what to do next. Next steps shared by several errors come first.
     NextAnotherCopy, Message, "Look for another copy of it.";
