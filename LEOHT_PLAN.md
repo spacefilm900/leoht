@@ -136,6 +136,7 @@ Size: **about 30 PRs** (range 26 to 36; first trial after about 11), up from abo
 - **Documentation as first-class**: Each phase ends with a narrative "How we built X" that records prompts, iterations, surprises, and lessons — turning the project into a public case study of agentic application development. All docs live in the GitHub repo.
 - **Incremental bootstrapping**: Start with the smallest useful system (CLI scanner + thumbnail gen), then layer UI and features. Never big-bang.
 - **Human-in-the-loop gates**: Clear checkpoints for review of architecture, UX, and legal/privacy decisions. GitHub Issues and PRs as the coordination surface.
+- **Agent practices (2026-12-02):** Worker agents follow [`docs/process/agent-practices/`](docs/process/agent-practices/) — verification before a completion claim, systematic debugging, and test-driven development as adapted for Leoht (spikes, golden images and performance baselines are written exceptions). These are adapted from three skills in Jesse Vincent's [Superpowers](https://github.com/obra/superpowers) project (MIT). The Superpowers plugin itself is not installed, so it does not apply to all of Keith's bots. Attribution is in [`docs/process/agent-practices/NOTICE.md`](docs/process/agent-practices/NOTICE.md).
 
 ## Immediate Next Steps
 
@@ -231,3 +232,4 @@ The whole resolved tree (178 packages, including transitive ones) passes `cargo 
 - 2026-12-01: Volume performance baselines re-recorded as medians of seven CI runs per platform with a documented method (`perf/README.md`); the performance targets in the plan are unchanged and Volume stays advisory.
 - 2026-12-01: Phase 2 sub-phases and acceptance criteria added under "Phase 2" (accepted by Keith the same day), with ADR-0010 (Accepted). Keith's four Phase 2 bullets are unchanged. Appendix A.2 gains `egui_kittest` and the UI candidates checked that day.
 - 2026-12-01 (revision): Keith's decisions t70u to t74u applied to the Phase 2 plan: egui first and a native Swift UI as Phase 5b (FR-MAC-09), `check-ui-boundary` from 2.1, new FR-FND-15 (easy to understand and use) with a periodic usability review process; Phase 2 resized to about 30 PRs. Stack bullet on the UI updated.
+- 2026-12-02: Agent practices added under "Agentic Techniques to Apply", from an evaluation of three Superpowers skills; details in `docs/process/agent-practices/`. Keith's plan text above is otherwise unchanged.
