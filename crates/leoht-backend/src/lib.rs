@@ -58,6 +58,7 @@ fn spawn_named(
         .spawn(move || body(&own));
     if let Err(e) = &started {
         emit.emit(Event::Failed {
+            opening: 0,
             generation: None,
             kind: leoht_ui_model::ErrorKind::Unexpected,
             detail: format!("thread_not_started: {e}"),

@@ -18,6 +18,7 @@ path = "src/main.rs"
 [dependencies]
 leoht-backend = { path = "../leoht-backend" }
 leoht-ui-model = { path = "../leoht-ui-model" }
+camino.workspace = true # paths handed to the backend are UTF-8, checked once at the edge
 serde.workspace = true # the trial's folder check record
 serde_json.workspace = true
 image.workspace = true # saves the window test's own screenshot as PNG
@@ -40,7 +41,6 @@ workspace = true
 
 [dev-dependencies]
 leoht-testkit = { path = "../leoht-testkit" }
-camino.workspace = true
 egui_system_font_provider.workspace = true
 tempfile.workspace = true
 egui_kittest.workspace = true

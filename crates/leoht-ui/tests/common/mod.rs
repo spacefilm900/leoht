@@ -18,7 +18,7 @@ use leoht_ui::{LeohtApp, StartOptions};
 use leoht_ui_model::prefs::Preferences;
 
 pub struct Fixture {
-    _dir: tempfile::TempDir,
+    pub dir: tempfile::TempDir,
     pub places: Places,
 }
 
@@ -35,7 +35,7 @@ pub fn fixture(with_samples: bool) -> Fixture {
         cache_dir: Some(root.join("data/cache").into()),
         samples_dir: with_samples.then(|| samples.into()),
     };
-    Fixture { _dir: dir, places }
+    Fixture { dir, places }
 }
 
 pub fn harness(places: &Places) -> Harness<'static, LeohtApp> {
@@ -87,15 +87,34 @@ pub fn plain(size: [f32; 2], scene: impl FnMut(&mut egui::Ui) + 'static) -> Harn
         .build_ui(scene)
 }
 
-/// Steps until `done` is true (the backend works on its own threads) or ten seconds pass.
+/// Steps until `done` is true. The backend works on its own threads, so frames are drawn until
+/// its news has arrived; what is checked is only ever the state reached, never how long it
+/// took. The guard is there only to end a hung test with a clear message: it is far beyond
+/// any working run, even on a busy machine.
 pub fn step_until(harness: &mut Harness<'_, LeohtApp>, done: impl Fn(&LeohtApp) -> bool) {
+    const HANG_GUARD: Duration = Duration::from_secs(300);
     let start = Instant::now();
     while !done(harness.state()) {
-        assert!(start.elapsed() < Duration::from_secs(10), "timed out");
+        assert!(
+            start.elapsed() < HANG_GUARD,
+            "hung: the backend never got there"
+        );
         harness.step();
-        std::thread::sleep(Duration::from_millis(10));
+        // Lets the backend threads run between frames; not a timing assumption.
+        std::thread::yield_now();
     }
     harness.run_steps(2);
+}
+
+/// The selected folder, if there is a list.
+#[allow(dead_code, reason = "not every test file uses every helper")]
+pub fn selected(harness: &Harness<'_, LeohtApp>) -> Option<String> {
+    harness
+        .state()
+        .session()?
+        .tree()?
+        .selected()
+        .map(str::to_owned)
 }
 
 pub fn folder_view(app: &LeohtApp) -> Option<View> {

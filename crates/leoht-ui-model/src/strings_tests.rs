@@ -92,6 +92,26 @@ fn counts_read_as_plain_words() {
 }
 
 #[test]
+fn the_scan_status_says_photo_for_one_and_photos_otherwise() {
+    assert_eq!(
+        scan_running_status(1),
+        "Looking through the folder: 1 photo so far."
+    );
+    assert_eq!(
+        scan_running_status(0),
+        "Looking through the folder: 0 photos so far."
+    );
+    assert_eq!(
+        scan_done_status(1),
+        "Finished looking through the folder: 1 photo."
+    );
+    assert_eq!(
+        scan_done_status(3),
+        "Finished looking through the folder: 3 photos."
+    );
+}
+
+#[test]
 fn only_known_placeholders_appear_and_only_in_counts() {
     for s in Str::ALL {
         let has = s.text().contains("{count}");
