@@ -30,17 +30,25 @@ pub enum CheckError {
     Io(io::Error),
     /// A name in the folder is not UTF-8, so it cannot be recorded without changing it.
     NotUtf8(std::path::PathBuf),
-    /// The kept record cannot be read back (or belongs to another folder).
-    Damaged(String),
+    /// The kept record cannot be used.
+    Damaged(Damage),
+}
+
+/// What is wrong with a kept record.
+#[derive(Debug)]
+pub enum Damage {
+    /// It is not a record.
+    Unreadable(serde_json::Error),
+    /// It is the record of another folder (named here).
+    OtherFolder(String),
+    /// It went between being found and being read.
+    Vanished,
 }
 
 impl std::fmt::Display for CheckError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Io(e) => write!(f, "{e}"),
-            Self::NotUtf8(p) => write!(f, "name is not UTF-8: {}", p.display()),
-            Self::Damaged(why) => write!(f, "the kept record is damaged: {why}"),
-        }
+        // Never shown to the user (the report says the check failed), so no strings table.
+        std::fmt::Debug::fmt(self, f)
     }
 }
 
@@ -173,9 +181,9 @@ pub fn read_kept(data_dir: &Utf8Path, root: &Utf8Path) -> Result<Option<Snapshot
         Err(e) => return Err(e.into()),
     };
     let kept: Snapshot =
-        serde_json::from_str(&text).map_err(|e| CheckError::Damaged(e.to_string()))?;
+        serde_json::from_str(&text).map_err(|e| CheckError::Damaged(Damage::Unreadable(e)))?;
     if kept.root != root.as_str() {
-        return Err(CheckError::Damaged(format!("it is for {}", kept.root)));
+        return Err(CheckError::Damaged(Damage::OtherFolder(kept.root)));
     }
     Ok(Some(kept))
 }
@@ -208,8 +216,9 @@ pub fn keep_first(data_dir: &Utf8Path, root: &Utf8Path) -> Result<Snapshot, Chec
     let _ = std::fs::remove_file(&own);
     match linked {
         Ok(()) => Ok(first),
-        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => read_kept(data_dir, root)?
-            .ok_or_else(|| CheckError::Damaged("it went while being read".to_owned())),
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            read_kept(data_dir, root)?.ok_or(CheckError::Damaged(Damage::Vanished))
+        }
         Err(e) => Err(e.into()),
     }
 }
