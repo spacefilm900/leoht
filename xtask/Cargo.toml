@@ -16,9 +16,9 @@ camino.workspace = true
 clap.workspace = true
 serde_json.workspace = true
 kamadak-exif.workspace = true
+tempfile.workspace = true # scratch folder for the packaged app's smoke run
 
 [dev-dependencies]
-tempfile.workspace = true
 
 [lints]
 workspace = true

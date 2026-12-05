@@ -9,6 +9,8 @@
 //! * `record-baselines` – rewrite `perf/baselines.json` as the median of the runs in `perf/samples/` (FR-FND-07).
 //! * `check-privacy` – fail if a committed photo carries GPS, serial numbers or other personal metadata (FR-FND-14).
 //! * `package-trial` – build the Gt-LIB trial zip from a built `leoht` binary.
+//! * `package-ui-trial` – build the Gt-BRW trial zip (`Leoht.app`, samples, README) from a built `leoht-ui`.
+//! * `walkthrough` – capture the usability review's screenshots and state catalogue (needs a graphics adapter).
 //! * `ci`           – run the same required checks as CI, locally (needs `cargo-deny`).
 //!
 //! Every command works from the workspace root, whatever folder it is invoked from.
@@ -18,6 +20,7 @@
 
 mod baselines;
 mod package;
+mod package_ui;
 mod privacy;
 mod size;
 mod trial;
@@ -103,6 +106,22 @@ enum Task {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// Build the Gt-BRW trial zip (Leoht.app, sample photos, README) from a built `leoht-ui`.
+    PackageUiTrial {
+        /// The `leoht-ui` binary built with `--features trial` (default:
+        /// `target/release/leoht-ui` in the workspace).
+        #[arg(long)]
+        binary: Option<PathBuf>,
+        /// Where the staging folder and the zip are written (default: `target/ui-trial`).
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Capture the usability review's walkthrough and catalogue into a folder.
+    Walkthrough {
+        /// Where the pictures and the log go (default: `target/walkthrough`).
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
     /// fmt, clippy, tests, docs, cargo-deny, size, privacy and trial checks: the required CI checks.
     Ci,
 }
@@ -153,7 +172,40 @@ fn main() -> Result<()> {
             let out = out.map_or_else(|| root.join("target/trial"), absolute);
             package::run(&root, &binary, &out).map(|_| ())
         }
+        Task::PackageUiTrial { binary, out } => {
+            let root = workspace_root();
+            let binary = binary.map_or_else(|| root.join("target/release/leoht-ui"), absolute);
+            let out = out.map_or_else(|| root.join("target/ui-trial"), absolute);
+            package_ui::run(&root, &binary, &out).map(|_| ())
+        }
+        Task::Walkthrough { out } => {
+            let out = out.map_or_else(|| workspace_root().join("target/walkthrough"), absolute);
+            std::fs::create_dir_all(&out)?;
+            let dir = out.to_string_lossy().into_owned();
+            run(
+                "cargo",
+                &[
+                    "test",
+                    "-p",
+                    "leoht-ui",
+                    "--test",
+                    "walkthrough",
+                    "--",
+                    "--nocapture",
+                ],
+                &[("LEOHT_WALKTHROUGH_DIR", dir.as_str())],
+            )
+        }
         Task::Ci => ci(),
+    }
+}
+
+/// `p` made absolute against the folder this was run from.
+fn absolute(p: PathBuf) -> PathBuf {
+    if p.is_absolute() {
+        p
+    } else {
+        std::env::current_dir().map_or(p.clone(), |d| d.join(&p))
     }
 }
 

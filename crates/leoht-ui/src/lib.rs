@@ -20,11 +20,13 @@ pub mod photos;
 pub mod places;
 pub mod session;
 mod shortcuts;
+mod smoke;
 mod system;
 mod tree_panel;
 mod window_test;
 
 pub use app::{LeohtApp, StartOptions, status_line};
+pub use smoke::{SmokeReport, smoke};
 pub use window_test::{WELCOME_LINE, WindowReport, run_window_test};
 
 /// The text of the window title.
