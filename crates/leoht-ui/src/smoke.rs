@@ -78,7 +78,12 @@ pub fn smoke(places: Places) -> SmokeReport {
         frame(&ctx, &mut app);
         report.frames += 1;
         // Two frames at least: the first only starts the work.
-        if report.frames > 2 && app.is_settled() {
+        // The grid can settle before the scan ends (the first update is shown at once), so
+        // wait for both.
+        let scanned = app
+            .session()
+            .is_none_or(|s| matches!(s.scan(), Scan::Done { .. }));
+        if report.frames > 2 && app.is_settled() && scanned {
             report.settled = true;
             break;
         }
