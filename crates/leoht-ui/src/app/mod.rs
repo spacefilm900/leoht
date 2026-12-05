@@ -147,6 +147,9 @@ impl LeohtApp {
             opening,
         );
         link.send([command]);
+        // Pictures are held by library-relative path: none of them belong to the new library.
+        self.textures.clear();
+        self.grid_selected = None;
         self.session = Some(session);
         self.prefs.last_folder = Some(root.to_owned());
         self.remember();
