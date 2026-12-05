@@ -23,6 +23,7 @@ pub fn error_kind(error: &LibraryError) -> ErrorKind {
         | LibraryError::Cache { .. }
         | LibraryError::NoCacheDir
         | LibraryError::CacheInsideLibrary { .. } => ErrorKind::WorkspaceUnavailable,
+        LibraryError::Workers(_) => ErrorKind::Unexpected,
         // The file watcher's failure exists only when `leoht-library` is built with its `watch`
         // feature, which another crate in the workspace may switch on.
         _ => ErrorKind::ScanFailed,
