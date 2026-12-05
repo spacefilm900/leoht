@@ -32,13 +32,17 @@ fn sort_label(key: SortKey) -> &'static str {
 fn sort_control(ui: &mut egui::Ui, sort: Sort) -> Option<Sort> {
     let mut chosen = sort;
     ui.horizontal(|ui| {
-        egui::ComboBox::from_label(Str::SortByLabel.text())
+        // The label reads first, as on a Mac (UX-005).
+        let label = ui.label(Str::SortByLabel.text());
+        egui::ComboBox::from_id_salt("sort-by")
             .selected_text(sort_label(chosen.key))
             .show_ui(ui, |ui| {
                 for key in SortKey::ALL {
                     ui.selectable_value(&mut chosen.key, key, sort_label(key));
                 }
-            });
+            })
+            .response
+            .labelled_by(label.id);
     });
     ui.checkbox(&mut chosen.descending, Str::SortReverse.text());
     (chosen != sort).then_some(chosen)

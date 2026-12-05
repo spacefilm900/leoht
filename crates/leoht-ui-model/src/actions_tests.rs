@@ -126,3 +126,10 @@ fn key_symbols_follow_the_mac_order() {
     assert_eq!(all.display(), "⌃⌥⇧⌘X");
     assert_eq!(Key::plain(KeyName::Escape).display(), "Esc");
 }
+
+#[test]
+fn a_build_without_the_large_view_has_no_large_view_section() {
+    let sheet = shortcut_sheet_for(|a| a.info().scope != Scope::Viewer);
+    assert!(sheet.iter().all(|s| s.title != Str::SheetViewer));
+    assert_eq!(sheet.len(), shortcut_sheet().len() - 1);
+}

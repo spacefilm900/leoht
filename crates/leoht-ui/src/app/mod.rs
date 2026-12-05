@@ -318,6 +318,7 @@ impl LeohtApp {
         }
         self.pump();
         let mut actions = input::actions_this_frame(&ctx, self.focus());
+        let used_keys = !actions.is_empty();
         let mut want_details = false;
         egui::Panel::top("menu").show(ui, |ui| {
             actions.extend(menu::bar(
@@ -328,7 +329,10 @@ impl LeohtApp {
         });
         let mut tree_input = Vec::new();
         if let Some(session) = &self.session {
-            egui::Panel::bottom("status").show(ui, |ui| ui.label(status_line(session.scan())));
+            // A folder that cannot be read has no scan to report (UX-001).
+            if !matches!(session.view(), View::Error(_)) {
+                egui::Panel::bottom("status").show(ui, |ui| ui.label(status_line(session.scan())));
+            }
             if let (Some(tree), true) = (session.tree(), self.prefs.sidebar_visible) {
                 egui::Panel::left("folders")
                     .resizable(true)
@@ -375,6 +379,9 @@ impl LeohtApp {
         for action in actions {
             self.act(&ctx, action);
         }
+        if used_keys {
+            input::drop_widget_focus(&ctx);
+        }
         if std::mem::take(&mut self.choose_folder) {
             let start = self.session.as_ref().map(|s| PathBuf::from(s.root()));
             if let Some(folder) = system::choose_folder(start.as_deref()) {
@@ -390,10 +397,10 @@ pub fn status_line(scan: Scan) -> String {
     match scan {
         Scan::Running { found } => Str::ScanRunningStatus.with_count(found as u64),
         Scan::Done { photos, damaged: 0 } => Str::ScanDoneStatus.with_count(photos),
-        Scan::Done { photos, damaged } => format!(
+        Scan::Done { photos, .. } => format!(
             "{} {}",
             Str::ScanDoneStatus.with_count(photos),
-            Str::ScanDamagedStatus.with_count(damaged)
+            Str::ScanDamagedStatus.text()
         ),
     }
 }

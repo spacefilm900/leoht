@@ -76,10 +76,10 @@ fn report(facts: &Facts) -> String {
     };
     let (check, files) = check_line(check);
     let photos = match facts.scan {
-        Some(Scan::Done { photos, damaged }) => format!(
+        Some(Scan::Done { photos, damaged: _ }) => format!(
             "{} {}",
             Str::ScanDoneStatus.with_count(photos),
-            Str::ScanDamagedStatus.with_count(damaged)
+            Str::ScanDamagedStatus.text()
         ),
         Some(Scan::Running { found }) => Str::ScanRunningStatus.with_count(found as u64),
         None => String::new(),

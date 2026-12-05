@@ -100,7 +100,7 @@ strings! {
     OpeningTitle, Title, "Opening the folder…";
     ScanRunningStatus, Message, "Looking through the folder: {count} photos so far.";
     ScanDoneStatus, Message, "Finished looking through the folder: {count} photos.";
-    ScanDamagedStatus, Message, "{count} of them cannot be shown; their tiles say why.";
+    ScanDamagedStatus, Message, "Some photos cannot be shown; their tiles say why.";
 
     // The trial build only (docs/process/trials/gt-brw.md).
     TrialDetailsLabel, Label, "Copy trial details";
