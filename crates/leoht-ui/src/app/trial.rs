@@ -37,7 +37,8 @@ fn check_line(result: Option<std::io::Result<Comparison>>) -> (String, Option<us
         Some(Ok(c)) => {
             let mut line = Str::TrialCheckChanged.with_count(c.changed.len() as u64);
             for path in c.changed.iter().take(10) {
-                line.push_str("\n  ");
+                line.push('\n');
+                line.push_str("  ");
                 line.push_str(path);
             }
             (line, Some(c.files))
@@ -52,6 +53,11 @@ struct Facts {
     folder_name: String,
     scan: Option<Scan>,
     scale: f32,
+}
+
+/// One line of the report: its label and its value.
+fn line(label: Str, value: &str) -> String {
+    [label.text(), value].join(": ")
 }
 
 fn report(facts: &Facts) -> String {
@@ -80,16 +86,16 @@ fn report(facts: &Facts) -> String {
     };
     let mut lines = vec![
         Str::TrialLineHeading.text().to_owned(),
-        format!("{}: {build}", Str::TrialLineBuild.text()),
-        format!("{}: {mac}", Str::TrialLineMac.text()),
-        format!("{}: {}", Str::TrialLineFolder.text(), facts.folder_name),
-        format!("{}: {photos}", Str::TrialLinePhotos.text()),
+        line(Str::TrialLineBuild, build),
+        line(Str::TrialLineMac, &mac),
+        line(Str::TrialLineFolder, &facts.folder_name),
+        line(Str::TrialLinePhotos, &photos),
     ];
     if let Some(files) = files {
-        lines.push(format!("{}: {files}", Str::TrialLineFiles.text()));
+        lines.push(line(Str::TrialLineFiles, &files.to_string()));
     }
-    lines.push(format!("{}: {check}", Str::TrialLineCheck.text()));
-    lines.push(format!("{}: {}", Str::TrialLineScale.text(), facts.scale));
+    lines.push(line(Str::TrialLineCheck, &check));
+    lines.push(line(Str::TrialLineScale, &facts.scale.to_string()));
     lines.join("\n")
 }
 
