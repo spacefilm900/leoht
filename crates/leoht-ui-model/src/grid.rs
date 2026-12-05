@@ -189,7 +189,16 @@ impl GridLayout {
         } else {
             0.0
         };
-        let bottom = top + sane(viewport, 0.0);
+        let viewport = sane(viewport, 0.0);
+        if viewport <= 0.0 {
+            // Nothing can be seen through a view with no height.
+            return Visible {
+                rows: 0..0,
+                items: 0..0,
+                prefetch: 0..0,
+            };
+        }
+        let bottom = top + viewport;
         #[allow(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
@@ -230,7 +239,15 @@ impl GridLayout {
         let top = self.row_top(row);
         let bottom = top + self.row_pitch - self.gap;
         let current = scroll_top.max(0.0);
-        let wanted = if top < current {
+        let wanted = if bottom - top > viewport {
+            // The row is taller than the view: stay put while the view is inside the row, so
+            // moving along it does not jump; otherwise show the row from its top.
+            if current >= top && current + viewport <= bottom {
+                current
+            } else {
+                top
+            }
+        } else if top < current {
             top
         } else if bottom > current + viewport {
             bottom - viewport
