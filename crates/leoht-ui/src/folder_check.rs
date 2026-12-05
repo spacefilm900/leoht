@@ -80,16 +80,28 @@ impl Comparison {
     }
 }
 
-/// True if `root` is, holds or lies inside `data_dir` (Leoht's own working folder).
+/// True if `root` is, holds or lies inside `data_dir` (Leoht's own working folder), or if
+/// either cannot be resolved (so a link cannot hide an overlap: this fails closed).
 #[must_use]
 pub fn overlaps(root: &Utf8Path, data_dir: &Utf8Path) -> bool {
-    let real = |p: &Utf8Path| {
-        p.as_std_path()
-            .canonicalize()
-            .unwrap_or_else(|_| p.as_std_path().to_path_buf())
-    };
-    let (root, data) = (real(root), real(data_dir));
-    data.starts_with(&root) || root.starts_with(&data)
+    match (resolved(root), resolved(data_dir)) {
+        (Some(root), Some(data)) => data.starts_with(&root) || root.starts_with(&data),
+        _ => true,
+    }
+}
+
+/// `path` with every link resolved, even if its last parts do not exist yet: the nearest
+/// existing folder above it is resolved and the rest added back. `None` if that fails.
+fn resolved(path: &Utf8Path) -> Option<std::path::PathBuf> {
+    let mut missing = Vec::new();
+    let mut here = path;
+    loop {
+        if let Ok(real) = here.as_std_path().canonicalize() {
+            return Some(missing.iter().rev().fold(real, |p, part| p.join(part)));
+        }
+        missing.push(here.file_name()?);
+        here = here.parent()?;
+    }
 }
 
 /// Records every file under `root` (hidden files too; symbolic links are not followed).
