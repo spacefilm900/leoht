@@ -10,7 +10,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Mutex, PoisonError};
 
 use leoht_core::Photo;
-use leoht_ui_model::{BrowseSource, ErrorKind, FolderEntry, PhotoEntry, Sort, SourceError};
+use leoht_ui_model::{
+    BrowseSource, ErrorKind, FolderEntry, FolderStat, PhotoEntry, Sort, SourceError,
+};
 
 /// Distinct (folder, order) lists kept sorted; beyond this the cache is emptied.
 const SORT_CACHE_LIMIT: usize = 8;
@@ -59,6 +61,21 @@ impl CatalogSource {
             source.rows.insert(photo.path.as_str().to_owned(), photo);
         }
         source
+    }
+
+    /// One entry per folder with photos directly in it, with the size and newest date the
+    /// folder tree sorts by, in path order.
+    #[must_use]
+    pub fn folder_stats(&self) -> Vec<FolderStat> {
+        self.by_folder
+            .iter()
+            .map(|(path, list)| FolderStat {
+                path: path.clone(),
+                photo_count: list.len() as u64,
+                total_bytes: list.iter().map(|p| p.size_bytes).sum(),
+                newest_unix_secs: list.iter().map(|p| p.modified_unix_secs).max().unwrap_or(0),
+            })
+            .collect()
     }
 
     /// The catalog row for a photo, for the thumbnail service.
@@ -145,25 +162,9 @@ impl BrowseSource for CatalogSource {
 }
 
 #[cfg(test)]
-#[allow(clippy::unwrap_used, reason = "test code")]
-mod tests {
-    use leoht_core::{ContentHash, PhotoFormat, RelPath};
-
-    use super::*;
-
-    fn photo(path: &str, size: u64) -> Photo {
-        Photo::new(RelPath::new(path).unwrap(), PhotoFormat::Jpeg, size, 0)
-    }
-
-    #[test]
-    fn an_update_for_a_file_that_has_changed_since_is_ignored() {
-        let mut source = CatalogSource::new(vec![photo("a.jpg", 2)]);
-        let mut learned = photo("a.jpg", 1);
-        learned.hash = Some(ContentHash::from_hex(&"ab".repeat(32)).unwrap());
-        source.update(vec![learned.clone()]);
-        assert_eq!(source.photo("a.jpg").unwrap().hash, None);
-        learned.size_bytes = 2;
-        source.update(vec![learned]);
-        assert!(source.photo("a.jpg").unwrap().hash.is_some());
-    }
-}
+#[allow(
+    clippy::unwrap_used,
+    reason = "test code: a failed setup should stop the test"
+)]
+#[path = "source_tests.rs"]
+mod source_tests;

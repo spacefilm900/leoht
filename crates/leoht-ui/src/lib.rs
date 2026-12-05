@@ -1,50 +1,56 @@
 //! The first graphical front end for Leoht (egui, ADR-0010).
 //!
-//! Phase 2.0 skeleton: a window with a title and one line of text. It exists to prove that the
-//! toolkit builds, passes the dependency checks and opens a window. Browsing, thumbnails and the
-//! viewer arrive in later sub-phases; none of the view logic lives here (it goes in
-//! `leoht-ui-model`, which must never depend on egui).
+//! Phase 2.2 (Slice A): the app shell. A welcome screen with one main button, a folder list
+//! on the left (sortable, keyboard-driven), and the main area. Drawing and input only: view
+//! logic lives in `leoht-ui-model` (which must never depend on egui) and in [`session`], and
+//! all disk work is done by `leoht-backend` on its own threads.
 
+mod app;
+mod central;
 pub mod demo;
+pub mod input;
+mod link;
+mod menu;
+pub mod places;
+pub mod session;
+mod shortcuts;
+mod system;
+mod tree_panel;
 mod window_test;
 
-pub use window_test::{WindowReport, run_window_test};
+pub use app::{LeohtApp, StartOptions, status_line};
+pub use window_test::{WELCOME_LINE, WindowReport, run_window_test};
 
 /// The text of the window title.
 pub const WINDOW_TITLE: &str = "Leoht";
 
-/// The one line the skeleton shows.
-pub const WELCOME_LINE: &str = "Leoht is starting up. Nothing to show yet.";
-
-/// The application state (none yet).
-#[derive(Debug, Default)]
-pub struct LeohtApp;
-
-impl LeohtApp {
-    /// Draws one frame of the skeleton into `ui`, the root of the window.
-    pub fn draw(&self, ui: &mut eframe::egui::Ui) {
-        eframe::egui::CentralPanel::default().show(ui, |ui| {
-            ui.heading(WINDOW_TITLE);
-            ui.label(WELCOME_LINE);
-        });
-    }
-}
-
-impl eframe::App for LeohtApp {
-    fn ui(&mut self, ui: &mut eframe::egui::Ui, _frame: &mut eframe::Frame) {
-        self.draw(ui);
-    }
+/// Reads the preferences file. Never fails: missing or damaged gives the defaults.
+#[must_use]
+pub fn read_prefs(places: &places::Places) -> leoht_ui_model::prefs::Preferences {
+    let text = places
+        .prefs_file()
+        .and_then(|f| std::fs::read_to_string(f).ok())
+        .unwrap_or_default();
+    leoht_ui_model::prefs::Preferences::from_json(&text)
 }
 
 /// Opens the window and runs until it is closed.
 ///
 /// # Errors
 /// Returns the toolkit's error when the window or the graphics surface cannot be created.
-pub fn run_window() -> eframe::Result {
+pub fn run_window(mut options: StartOptions) -> eframe::Result {
+    let places = options
+        .places
+        .get_or_insert_with(|| places::Places::find(&places::Clues::from_process()))
+        .clone();
+    let prefs = read_prefs(&places);
     eframe::run_native(
         WINDOW_TITLE,
         native_options(),
-        Box::new(|_cc| Ok(Box::new(LeohtApp))),
+        Box::new(move |cc| {
+            cc.egui_ctx.set_theme(eframe::egui::ThemePreference::System);
+            Ok(Box::new(LeohtApp::new(options, prefs)))
+        }),
     )
 }
 
@@ -65,7 +71,13 @@ pub(crate) fn native_options() -> eframe::NativeOptions {
 #[must_use]
 pub fn smoke_frame() -> usize {
     let ctx = eframe::egui::Context::default();
-    let app = LeohtApp;
+    let mut app = LeohtApp::new(
+        StartOptions {
+            fresh: true,
+            ..StartOptions::default()
+        },
+        leoht_ui_model::prefs::Preferences::default(),
+    );
     let mut output = ctx.run_ui(eframe::egui::RawInput::default(), |ui| app.draw(ui));
     // No renderer will upload the textures, so say so; otherwise egui panics on drop.
     output.textures_delta.clear();

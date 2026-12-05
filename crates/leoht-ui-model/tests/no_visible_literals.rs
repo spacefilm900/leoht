@@ -1,7 +1,7 @@
 //! FR-FND-12: all user-visible text lives in the string table. This test reads the model's own
 //! source and fails on a string literal that looks like text a person would read (letters and a
-//! space) anywhere outside `strings.rs` and the test files. The same scan will be pointed at
-//! the front end's source when it has screens.
+//! space) anywhere outside `strings.rs` and the test files. The same scan covers the front
+//! end (`leoht-ui`), except its Phase 2.0 spike scenes and the command-line messages.
 //!
 //! It is a heuristic, on purpose simple: a sentence in a literal is flagged, a one-word
 //! identifier or a format code is not. A false alarm is fixed by moving the text into the table.
@@ -12,11 +12,16 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// True for a line that holds no screen text: a comment, or an attribute (whose
-/// `reason = "..."` is for programmers, and which rustfmt may move to a line of its own).
+/// True for a line that holds no screen text: a comment, an attribute (whose
+/// `reason = "..."` is for programmers, and which rustfmt may move to a line of its own), or
+/// a path or other machine text that happens to contain a space, marked `// not screen text`.
 fn is_code_note(line: &str) -> bool {
     let t = line.trim_start();
-    t.starts_with("//") || t.starts_with("#[") || t.starts_with("#![") || t.starts_with("reason =")
+    t.starts_with("//")
+        || t.starts_with("#[")
+        || t.starts_with("#![")
+        || t.starts_with("reason =")
+        || line.trim_end().ends_with("// not screen text")
 }
 
 /// The string literals in Rust source with the line each starts on: text between double
@@ -97,6 +102,32 @@ fn the_model_has_no_visible_text_outside_the_string_table() {
 }
 
 #[test]
+fn the_front_end_has_no_visible_text_outside_the_string_table() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../leoht-ui/src");
+    let mut files = Vec::new();
+    rust_files(&src, &mut files);
+    assert!(files.len() > 5, "the scan found the front end's files");
+    // Spike scenes (demo, window test) are not the app's screens; main.rs prints to a terminal.
+    let skipped = ["demo.rs", "window_test.rs", "main.rs"];
+    let mut found = Vec::new();
+    for file in files {
+        let name = file
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        if skipped.contains(&name) || name.ends_with("_tests.rs") {
+            continue;
+        }
+        let text = fs::read_to_string(&file).expect("source file is readable");
+        found.extend(offenders(name, &text));
+    }
+    assert!(
+        found.is_empty(),
+        "visible text outside strings.rs: {found:#?}"
+    );
+}
+
+#[test]
 fn the_scan_itself_flags_sentences_and_ignores_code_like_literals() {
     let flagged = offenders(
         "x.rs",
@@ -108,7 +139,7 @@ fn the_scan_itself_flags_sentences_and_ignores_code_like_literals() {
     assert_eq!(multiline.len(), 1, "{multiline:?}");
     let fine = offenders(
         "x.rs",
-        "let a = \"IMG_0001.jpg\";\n// \"a comment with words\"\n#[allow(x, reason = \"some words\")]\nlet c = '\"'; let d = \"{count}\";",
+        "let a = \"IMG_0001.jpg\";\n// \"a comment with words\"\n#[allow(x, reason = \"some words\")]\nlet p = \"Application Support\"; // not screen text\nlet c = '\"'; let d = \"{count}\";",
     );
     assert!(fine.is_empty(), "{fine:?}");
 }
