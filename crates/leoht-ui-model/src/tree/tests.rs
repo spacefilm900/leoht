@@ -177,3 +177,20 @@ fn applying_a_removal_of_an_unknown_folder_or_a_zero_count_is_harmless() {
     });
     assert!(!tree.contains("family"));
 }
+
+#[test]
+fn a_path_given_twice_keeps_the_last_entry_even_when_it_has_no_photos() {
+    let gone = FolderTree::build(
+        [stat("a", 3, 30, 1), stat("/a/", 0, 0, 0)],
+        "Photos",
+        Sort::default(),
+    );
+    assert!(gone.node("a").is_none());
+    assert!(gone.is_empty());
+    let back = FolderTree::build(
+        [stat("a", 0, 0, 0), stat("a", 2, 20, 1)],
+        "Photos",
+        Sort::default(),
+    );
+    assert_eq!(back.node("a").map(|n| n.total), Some(2));
+}
