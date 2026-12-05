@@ -373,12 +373,17 @@ impl Session {
     /// The selected folder as a path on disk.
     #[must_use]
     pub fn selected_on_disk(&self) -> Option<PathBuf> {
-        let selected = self.tree.as_ref()?.selected()?;
+        Some(self.on_disk(self.tree.as_ref()?.selected()?))
+    }
+
+    /// Where a library-relative path (`/` separators; empty for the top folder) is on disk.
+    #[must_use]
+    pub fn on_disk(&self, relative: &str) -> PathBuf {
         let mut path = PathBuf::from(&self.root);
-        for part in selected.split('/').filter(|p| !p.is_empty()) {
+        for part in relative.split('/').filter(|p| !p.is_empty()) {
             path.push(part);
         }
-        Some(path)
+        path
     }
 
     fn after(&mut self, effect: TreeEffect) -> Vec<Command> {

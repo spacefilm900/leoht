@@ -228,7 +228,7 @@ impl LeohtApp {
             }
             Action::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Action::RevealInFinder => {
-                if let Some(path) = self.session.as_ref().and_then(Session::selected_on_disk) {
+                if let Some(path) = self.reveal_target() {
                     system::show_in_finder(&path);
                 }
             }

@@ -4,6 +4,7 @@
 //! the reason from the error table (FR-BRW-10).
 
 use eframe::egui::{self, Align2, Color32, Rect, Role, Sense, Stroke, Vec2, WidgetInfo};
+use leoht_ui_model::Action;
 use leoht_ui_model::grid::{GridLayout, GridSpec, ScrollDirection, Visible};
 
 use crate::lru::ByteLru;
@@ -43,6 +44,8 @@ pub struct GridOut {
     pub scroll: f32,
     /// A photo the user clicked.
     pub clicked: Option<usize>,
+    /// A photo whose right-click menu asked for Show in Finder.
+    pub show_in_finder: Option<usize>,
 }
 
 #[allow(
@@ -74,6 +77,7 @@ pub fn draw(
         ));
     }
     let mut clicked = None;
+    let mut show_in_finder = None;
     let mut seen = (
         Visible {
             rows: 0..0,
@@ -127,6 +131,15 @@ pub fn draw(
             if response.clicked() {
                 clicked = Some(index);
             }
+            response.context_menu(|ui| {
+                if ui
+                    .button(Action::RevealInFinder.info().label.text())
+                    .clicked()
+                {
+                    show_in_finder = Some(index);
+                    ui.close();
+                }
+            });
         }
         seen = (visible, scroll);
     });
@@ -135,6 +148,7 @@ pub fn draw(
         visible: seen.0,
         scroll: seen.1,
         clicked,
+        show_in_finder,
     }
 }
 

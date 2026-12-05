@@ -21,6 +21,7 @@ fn samples_open() -> (common::Fixture, egui_kittest::Harness<'static, LeohtApp>)
     step_until(&mut harness, |app| {
         matches!(folder_view(app), Some(View::Folder { .. }))
     });
+    step_until(&mut harness, LeohtApp::is_settled);
     (fixture, harness)
 }
 
@@ -91,4 +92,13 @@ fn tab_leaves_no_focus_ring_on_the_menus() {
     harness.run_steps(2);
     assert_eq!(harness.state().focused(), Scope::Grid);
     assert_eq!(harness.ctx.memory(eframe::egui::Memory::focused), None);
+}
+
+/// Trial step 9 asks for Show in Finder from a right-click on a photo; it was only on folders.
+#[test]
+fn a_right_click_on_a_photo_offers_show_in_finder() {
+    let (_fixture, mut harness) = samples_open();
+    harness.get_by_label("IMG_0101.jpg").click_secondary();
+    harness.run_steps(3);
+    let _ = harness.get_by_label(Str::RevealInFinderLabel.text());
 }
