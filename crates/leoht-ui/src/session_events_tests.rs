@@ -138,3 +138,60 @@ fn the_remembered_folder_is_given_up_when_the_scan_ends_without_it() {
     assert_eq!(session.pending_selection(), None);
     assert_eq!(session.tree().unwrap().selected(), Some("b"));
 }
+
+fn rows_asked(commands: &[leoht_backend::Command]) -> usize {
+    commands
+        .iter()
+        .filter(|c| matches!(c, leoht_backend::Command::Rows { .. }))
+        .count()
+}
+
+fn count(session: &Session, n: usize) -> Event {
+    Event::Count {
+        folder: session.tree().unwrap().selected().unwrap().to_owned(),
+        generation: session.generation(),
+        count: n,
+    }
+}
+
+#[test]
+fn a_folder_whose_photos_changed_but_not_their_number_is_read_again() {
+    let mut session = opened();
+    session.on_event(folders(&[("", 2)]));
+    assert_eq!(rows_asked(&session.on_event(count(&session, 2))), 1);
+    // The same list again: nothing to read.
+    session.on_event(folders(&[("", 2)]));
+    assert_eq!(rows_asked(&session.on_event(count(&session, 2))), 0);
+    // One file replaced by another of a different size: same count, new rows.
+    let mut changed = super::stat("", 2);
+    changed.total_bytes += 1;
+    session.on_event(Event::Folders {
+        opening: 0,
+        folders: vec![changed],
+    });
+    assert_eq!(rows_asked(&session.on_event(count(&session, 2))), 1);
+}
+
+#[test]
+fn a_thumbnail_file_that_cannot_be_read_becomes_a_placeholder() {
+    let mut session = opened();
+    session.on_event(folders(&[("", 1)]));
+    session.on_event(count(&session, 1));
+    session.on_event(Event::Rows {
+        folder: String::new(),
+        generation: session.generation(),
+        start: 0,
+        photos: vec![leoht_ui_model::PhotoEntry {
+            path: "a.jpg".to_owned(),
+            name: "a.jpg".to_owned(),
+            size_bytes: 1,
+            modified_unix_secs: 0,
+            placeholder: None,
+        }],
+    });
+    session.thumbnail_unreadable("a.jpg", session.generation());
+    assert_eq!(
+        session.photos().unwrap().tile(0),
+        crate::photos::Tile::Placeholder(ErrorKind::Unreadable)
+    );
+}

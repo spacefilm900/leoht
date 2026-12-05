@@ -5,6 +5,8 @@
 use camino::{Utf8Path, Utf8PathBuf};
 use leoht_backend::{Command, Event};
 
+#[path = "session_photos.rs"]
+mod photo_news;
 #[path = "session_state.rs"]
 mod state;
 use leoht_ui_model::tree::diff;
@@ -35,6 +37,9 @@ pub struct Session {
     notice: Option<Str>,
     error: Option<Failure>,
     photos: Option<FolderPhotos>,
+    /// True when the selected folder's photos changed on disk but not their number: the next
+    /// count asks for the rows again.
+    rows_stale: bool,
 }
 
 impl Session {
@@ -67,6 +72,7 @@ impl Session {
             notice: None,
             error: None,
             photos: None,
+            rows_stale: false,
         };
         let command = Command::Open {
             root: root.to_owned(),
@@ -219,47 +225,10 @@ impl Session {
                 Vec::new()
             }
             Event::Folders { folders, .. } => self.take_folders(folders),
-            Event::Count {
-                folder,
-                generation,
-                count,
-            } => self.take_count(&folder, generation, count),
-            Event::Rows {
-                folder,
-                generation,
-                start,
-                photos,
-            } => {
-                if let Some(mine) = self
-                    .photos
-                    .as_mut()
-                    .filter(|p| p.is_for(&folder, generation))
-                {
-                    mine.take_rows(start, photos);
-                }
-                Vec::new()
-            }
-            Event::ThumbnailReady {
-                path,
-                edge,
-                generation,
-                file,
-            } => {
-                if let Some(mine) = self.current_photos(generation) {
-                    mine.take_ready(&path, edge, &file);
-                }
-                Vec::new()
-            }
-            Event::ThumbnailPlaceholder {
-                path,
-                generation,
-                kind,
-            } => {
-                if let Some(mine) = self.current_photos(generation) {
-                    mine.take_placeholder(&path, kind);
-                }
-                Vec::new()
-            }
+            photo_news @ (Event::Count { .. }
+            | Event::Rows { .. }
+            | Event::ThumbnailReady { .. }
+            | Event::ThumbnailPlaceholder { .. }) => self.on_photo_news(photo_news),
             Event::Failed {
                 kind, generation, ..
             } => {
@@ -273,37 +242,6 @@ impl Session {
         }
     }
 
-    fn current_photos(&mut self, generation: u64) -> Option<&mut FolderPhotos> {
-        self.photos
-            .as_mut()
-            .filter(|p| p.generation() == generation)
-    }
-
-    /// The selected folder's count: start (or refresh) its photos and ask for all their rows
-    /// (one page for the thin slice; paging follows with the scalable engine).
-    fn take_count(&mut self, folder: &str, generation: u64, count: usize) -> Vec<Command> {
-        let current = self.tree.as_ref().and_then(TreeView::selected);
-        if generation != self.generation || current != Some(folder) {
-            return Vec::new();
-        }
-        self.count = Some(count);
-        let same = self
-            .photos
-            .as_ref()
-            .is_some_and(|p| p.is_for(folder, generation) && p.len() == count);
-        if same {
-            return Vec::new();
-        }
-        self.photos = Some(FolderPhotos::new(folder, generation, count));
-        vec![Command::Rows {
-            folder: folder.to_owned(),
-            sort: self.sort,
-            start: 0,
-            len: count,
-            generation,
-        }]
-    }
-
     fn take_folders(&mut self, folders: Vec<leoht_ui_model::FolderStat>) -> Vec<Command> {
         // A list read again says nothing about whether a failed scan or save recovered, so it
         // never clears an error.
@@ -313,6 +251,11 @@ impl Session {
             .as_ref()
             .and_then(TreeView::selected)
             .map(str::to_owned);
+        let own_before = self
+            .tree
+            .as_ref()
+            .zip(before.as_deref())
+            .and_then(|(t, p)| own_stat(t, p));
         let view = match &mut self.tree {
             Some(view) => {
                 let delta = diff(view.tree(), &fresh);
@@ -338,7 +281,11 @@ impl Session {
             self.chosen_by_default = true;
         }
         if view.selected().map(str::to_owned) == before {
-            // Same folder, but its photos may have changed: ask again in the same generation.
+            // Same folder, but its photos may have changed: ask again in the same generation,
+            // and for the rows too if anything about its own photos changed (a file replaced
+            // by another keeps the count the same).
+            let own_now = before.as_deref().and_then(|p| own_stat(view, p));
+            self.rows_stale |= own_now != own_before;
             self.ask_count()
         } else {
             self.selection_changed()
@@ -446,6 +393,11 @@ impl Session {
             .into_iter()
             .collect()
     }
+}
+
+/// The folder's own photo stats (count, bytes, newest date) as the list has them.
+fn own_stat(view: &TreeView, path: &str) -> Option<leoht_ui_model::FolderStat> {
+    view.tree().stats().find(|s| s.path == path).cloned()
 }
 
 #[cfg(test)]

@@ -36,6 +36,12 @@ impl<K: Hash + Eq + Clone, V> ByteLru<K, V> {
         }
     }
 
+    /// Drops everything (a new library: nothing held belongs to it).
+    pub fn clear(&mut self) {
+        self.slots.clear();
+        self.total = 0;
+    }
+
     /// Bytes held now; never more than the budget after an insert returns.
     #[must_use]
     pub const fn bytes(&self) -> usize {

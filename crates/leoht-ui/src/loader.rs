@@ -19,15 +19,26 @@ struct Job {
     generation: u64,
 }
 
+/// What decoding a thumbnail file gave.
+pub enum Picture {
+    /// The picture.
+    Ready(egui::ColorImage),
+    /// The file could not be read or decoded (the tile then says so).
+    Unreadable,
+    /// Not decoded: the view that asked has been left.
+    Skipped,
+}
+
 /// A decoded thumbnail.
 pub struct Decoded {
     /// Which photo.
     pub path: String,
     /// The size it was made at.
     pub edge: u32,
-    /// The picture, or `None` if the file could not be read (the tile then stays loading and
-    /// is asked for again later).
-    pub image: Option<egui::ColorImage>,
+    /// The view that asked; a result for any other view (or another library) is dropped.
+    pub generation: u64,
+    /// What came of it.
+    pub picture: Picture,
 }
 
 /// The decoding thread and what is waiting for it.
@@ -68,15 +79,16 @@ impl Loader {
             .spawn(move || {
                 for job in inbox {
                     // Work for a view the user has left is skipped, not done.
-                    let image = if job.generation < oldest.load(Ordering::Relaxed) {
-                        None
+                    let picture = if job.generation < oldest.load(Ordering::Relaxed) {
+                        Picture::Skipped
                     } else {
-                        decode(&job.file)
+                        decode(&job.file).map_or(Picture::Unreadable, Picture::Ready)
                     };
                     let decoded = Decoded {
                         path: job.path,
                         edge: job.edge,
-                        image,
+                        generation: job.generation,
+                        picture,
                     };
                     if outbox.send(decoded).is_err() {
                         break;
