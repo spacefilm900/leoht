@@ -165,6 +165,7 @@ fn changing_the_sort_reorders_the_list_and_keeps_the_selection() {
 fn an_opening_error_is_the_view_until_a_folder_list_arrives() {
     let mut session = opened();
     session.on_event(Event::Failed {
+        generation: None,
         kind: ErrorKind::FolderMissing,
         detail: "x".to_owned(),
     });
@@ -172,9 +173,29 @@ fn an_opening_error_is_the_view_until_a_folder_list_arrives() {
 }
 
 #[test]
+fn a_failed_question_from_an_older_view_is_dropped_like_any_late_answer() {
+    let mut session = opened();
+    session.on_event(folders(&[("", 1), ("a", 2)]));
+    let stale = session.generation().saturating_sub(1);
+    session.on_event(Event::Failed {
+        generation: Some(stale),
+        kind: ErrorKind::FolderMissing,
+        detail: "x".to_owned(),
+    });
+    assert_eq!(session.error(), None);
+    session.on_event(Event::Failed {
+        generation: Some(session.generation()),
+        kind: ErrorKind::FolderMissing,
+        detail: "x".to_owned(),
+    });
+    assert_eq!(session.error(), Some(ErrorKind::FolderMissing));
+}
+
+#[test]
 fn a_tile_error_is_not_shown_as_a_window_error() {
     let mut session = opened();
     session.on_event(Event::Failed {
+        generation: None,
         kind: ErrorKind::DamagedPicture,
         detail: "x".to_owned(),
     });

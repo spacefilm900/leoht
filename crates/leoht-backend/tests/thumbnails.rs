@@ -95,13 +95,13 @@ fn damaged_and_unsupported_photos_get_placeholders_with_their_reason() {
     // Every photo gets exactly one final answer; count distinct paths so that a repeated event
     // could never hide a missing one, and fail with a message rather than wait for ever.
     let mut kinds = std::collections::HashMap::new();
-    let mut ready_paths = std::collections::HashSet::new();
+    let mut answered = std::collections::HashSet::new();
     let deadline = Instant::now() + WAIT;
-    while kinds.len() + ready_paths.len() < all.len() {
+    while answered.len() < all.len() {
         assert!(
             Instant::now() < deadline,
             "no final answer for some photos: {} of {} answered",
-            kinds.len() + ready_paths.len(),
+            answered.len(),
             all.len()
         );
         match s.wait(|e| {
@@ -111,7 +111,7 @@ fn damaged_and_unsupported_photos_get_placeholders_with_their_reason() {
             )
         }) {
             Event::ThumbnailReady { path, .. } => {
-                ready_paths.insert(path);
+                assert!(answered.insert(path.clone()), "two answers for {path}");
             }
             Event::ThumbnailPlaceholder {
                 path,
@@ -120,12 +120,13 @@ fn damaged_and_unsupported_photos_get_placeholders_with_their_reason() {
                 ..
             } => {
                 assert_eq!(generation, 5);
+                assert!(answered.insert(path.clone()), "two answers for {path}");
                 kinds.insert(path, kind);
             }
             _ => unreachable!(),
         }
     }
-    let ready = ready_paths.len();
+    let ready = answered.len() - kinds.len();
     assert!(
         ready >= 8,
         "the readable JPEGs and PNGs got thumbnails: {ready}"
@@ -137,7 +138,8 @@ fn damaged_and_unsupported_photos_get_placeholders_with_their_reason() {
     assert!(!heic.is_empty());
     assert!(heic.iter().all(|(_, k)| **k == ErrorKind::UnsupportedHeic));
     // Every photo ends as a thumbnail or a placeholder with a reason: never silence.
-    assert_eq!(kinds.len() + ready, all.len());
+    let wanted: std::collections::HashSet<String> = all.iter().cloned().collect();
+    assert_eq!(answered, wanted);
 }
 
 #[test]
@@ -181,10 +183,16 @@ fn old_views_waiting_work_can_be_cancelled_and_no_stale_answer_has_a_new_generat
         folder,
         generation: 2,
     });
+    let before = s.seen.len();
     s.wait(|e| matches!(e, Event::Count { generation: 2, .. }));
-    // Anything that still arrives belongs to generation 1 (work already running); nothing
-    // is labelled with a generation that did not ask.
+    // Anything that arrives belongs to generation 1 (work already running); nothing is
+    // labelled with a generation that did not ask. That includes the answers the wait for
+    // `Count` read on its way.
+    let mut answers: Vec<Event> = s.seen[before..].to_vec();
     while let Ok(event) = s.events.recv_timeout(Duration::from_millis(500)) {
+        answers.push(event);
+    }
+    for event in answers {
         if let Event::ThumbnailReady { generation, .. }
         | Event::ThumbnailPlaceholder { generation, .. } = event
         {

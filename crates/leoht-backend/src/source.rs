@@ -95,7 +95,13 @@ impl CatalogSource {
     pub fn update(&mut self, photos: Vec<Photo>) {
         for photo in photos {
             let key = photo.path.as_str().to_owned();
-            if !self.rows.contains_key(&key) {
+            // Only for the same file as the snapshot has: a row learned from a file that has
+            // changed (or gone) since would bring back the old size and date.
+            if !self
+                .rows
+                .get(&key)
+                .is_some_and(|row| same_file(row, &photo))
+            {
                 continue;
             }
             if let Some(list) = self.by_folder.get_mut(&folder_of(&photo))
@@ -110,6 +116,13 @@ impl CatalogSource {
             .unwrap_or_else(PoisonError::into_inner)
             .clear();
     }
+}
+
+/// True if two rows describe the same state of one file (same size and modification time), so
+/// what was learned from one may be applied to the other.
+#[must_use]
+pub fn same_file(a: &Photo, b: &Photo) -> bool {
+    a.path == b.path && a.size_bytes == b.size_bytes && a.modified_unix_secs == b.modified_unix_secs
 }
 
 impl BrowseSource for CatalogSource {
