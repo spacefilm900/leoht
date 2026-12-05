@@ -9,18 +9,20 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use camino::Utf8PathBuf;
+use leoht_core::Photo;
 
 use super::queue::{Job, JobQueue, Key};
 use super::types::{
     MAX_SERVICE_WORKERS, ServiceOptions, Stats, ThumbOutcome, ThumbResult, default_workers,
 };
 use super::work::work;
-use crate::Library;
+use crate::{Library, LibraryError};
 
 struct State {
     queue: JobQueue,
-    /// Keys being worked on, with the newest generation that asked for each.
-    in_flight: HashMap<Key, u64>,
+    /// Keys being worked on: the photo snapshot the work started from, and the newest
+    /// generation that asked for exactly that snapshot (the generation the result carries).
+    in_flight: HashMap<Key, (u64, Photo)>,
     paused: bool,
     closed: bool,
     stats: Stats,
@@ -56,15 +58,19 @@ pub struct ThumbService {
 impl ThumbService {
     /// Starts the workers. Photos are read under `root`; thumbnails go under `thumbs`. Every
     /// result is sent on `results`, and `wake` is called after each one (a UI uses it to ask for
-    /// a repaint; it must be cheap and must not block).
-    #[must_use]
+    /// a repaint; it must be cheap and must not block; if it panics, the panic is logged and the
+    /// worker goes on).
+    ///
+    /// # Errors
+    /// [`LibraryError::Workers`] if a worker thread cannot be started; any already started are
+    /// stopped first.
     pub fn start(
         root: Utf8PathBuf,
         thumbs: Utf8PathBuf,
         options: ServiceOptions,
         results: Sender<ThumbResult>,
         wake: Arc<dyn Fn() + Send + Sync>,
-    ) -> Self {
+    ) -> Result<Self, LibraryError> {
         let workers = options
             .workers
             .unwrap_or_else(default_workers)
@@ -85,33 +91,43 @@ impl ThumbService {
             wake,
             alive: AtomicUsize::new(0),
         });
-        let handles = (0..workers)
-            .filter_map(|n| {
-                let shared = Arc::clone(&shared);
-                shared.alive.fetch_add(1, Ordering::SeqCst);
-                let counted = Arc::clone(&shared);
-                let started = std::thread::Builder::new()
-                    .name(format!("leoht-thumb-{n}"))
-                    .spawn(move || {
-                        worker(&shared);
-                        shared.alive.fetch_sub(1, Ordering::SeqCst);
-                    });
-                // A thread the system would not start: the pool is one worker smaller.
-                if started.is_err() {
-                    counted.alive.fetch_sub(1, Ordering::SeqCst);
+        let mut service = Self {
+            shared,
+            handles: Vec::with_capacity(workers),
+        };
+        for n in 0..workers {
+            let shared = Arc::clone(&service.shared);
+            shared.alive.fetch_add(1, Ordering::SeqCst);
+            let started = std::thread::Builder::new()
+                .name(format!("leoht-thumb-{n}"))
+                .spawn(move || {
+                    worker(&shared);
+                    shared.alive.fetch_sub(1, Ordering::SeqCst);
+                });
+            match started {
+                Ok(handle) => service.handles.push(handle),
+                Err(error) => {
+                    service.shared.alive.fetch_sub(1, Ordering::SeqCst);
+                    // Dropping the service closes it and joins the workers already started.
+                    drop(service);
+                    return Err(LibraryError::Workers(error));
                 }
-                started.ok()
-            })
-            .collect();
-        Self { shared, handles }
+            }
+        }
+        Ok(service)
     }
 
-    /// Asks for a thumbnail. Repeated requests for the same photo and size are merged.
+    /// Asks for a thumbnail. Repeated requests for the same photo and size are merged. A request
+    /// for work already running is merged only if it has the same photo snapshot (the result
+    /// then carries the newer generation); with a different snapshot it waits and runs after,
+    /// so a result is always computed from the snapshot its generation asked with.
     pub fn request(&self, job: Job) {
         let mut state = self.shared.lock();
         state.stats.requested += 1;
         let key = job.key();
-        if let Some(generation) = state.in_flight.get_mut(&key) {
+        if let Some((generation, photo)) = state.in_flight.get_mut(&key)
+            && *photo == job.photo
+        {
             *generation = (*generation).max(job.generation);
             state.stats.merged += 1;
             return;
@@ -124,8 +140,9 @@ impl ThumbService {
     }
 
     /// Cancels every waiting request from a view older than `generation`; returns how many.
-    /// Work already running finishes (its result may still be useful in the cache), and its
-    /// result carries the old generation so the receiver can drop it.
+    /// Work already running finishes (its result may still be useful in the cache); its result
+    /// carries the newest generation that asked for it with the same snapshot (see
+    /// [`request`](Self::request)), so a result asked for only by an older view can be dropped.
     #[allow(clippy::must_use_candidate, reason = "the count is only informational")]
     pub fn cancel_older_than(&self, generation: u64) -> usize {
         let mut state = self.shared.lock();
@@ -172,21 +189,31 @@ impl ThumbService {
         self.shared.lock().stats
     }
 
-    /// Waits until nothing is waiting or running, or `timeout` passes. True if it went idle.
+    /// Waits until nothing is waiting or running, or `timeout` passes. True if it went idle. A
+    /// timeout too long to represent as a point in time (such as `Duration::MAX`) waits with no
+    /// deadline.
     #[must_use]
     pub fn wait_idle(&self, timeout: Duration) -> bool {
-        let deadline = Instant::now() + timeout;
+        let deadline = Instant::now().checked_add(timeout);
         let mut state = self.shared.lock();
         while !(state.queue.is_empty() && state.in_flight.is_empty()) {
-            let Some(left) = deadline.checked_duration_since(Instant::now()) else {
-                return false;
+            state = match deadline {
+                None => self
+                    .shared
+                    .idle
+                    .wait(state)
+                    .unwrap_or_else(PoisonError::into_inner),
+                Some(deadline) => {
+                    let Some(left) = deadline.checked_duration_since(Instant::now()) else {
+                        return false;
+                    };
+                    self.shared
+                        .idle
+                        .wait_timeout(state, left)
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .0
+                }
             };
-            state = self
-                .shared
-                .idle
-                .wait_timeout(state, left)
-                .unwrap_or_else(PoisonError::into_inner)
-                .0;
         }
         true
     }
@@ -212,13 +239,15 @@ impl Drop for ThumbService {
 impl Library {
     /// Starts a [`ThumbService`] for this library's photos and thumbnail cache. The service has
     /// its own threads and never touches the catalog; the caller keeps ownership of the library.
-    #[must_use]
+    ///
+    /// # Errors
+    /// [`LibraryError::Workers`] if the worker threads cannot be started.
     pub fn start_thumb_service(
         &self,
         options: ServiceOptions,
         results: Sender<ThumbResult>,
         wake: Arc<dyn Fn() + Send + Sync>,
-    ) -> ThumbService {
+    ) -> Result<ThumbService, LibraryError> {
         ThumbService::start(
             self.paths.root.clone(),
             self.paths.thumbs.clone(),
@@ -238,13 +267,16 @@ fn worker(shared: &Shared) {
                 if state.closed {
                     return;
                 }
-                if !state.paused
-                    && let Some(job) = state.queue.pop()
-                {
-                    state.in_flight.insert(job.key(), job.generation);
-                    state.stats.max_in_flight =
-                        state.stats.max_in_flight.max(state.in_flight.len());
-                    break job;
+                if !state.paused {
+                    let State {
+                        queue, in_flight, ..
+                    } = &mut *state;
+                    if let Some(job) = queue.pop_ready(|key| in_flight.contains_key(key)) {
+                        in_flight.insert(job.key(), (job.generation, job.photo.clone()));
+                        state.stats.max_in_flight =
+                            state.stats.max_in_flight.max(state.in_flight.len());
+                        break job;
+                    }
                 }
                 state = shared
                     .work
@@ -259,7 +291,10 @@ fn worker(shared: &Shared) {
         .unwrap_or_else(|_| (ThumbOutcome::Failed("worker_stopped".to_owned()), None));
         let generation = {
             let mut state = shared.lock();
-            let generation = state.in_flight.remove(&key).unwrap_or(job.generation);
+            let generation = state
+                .in_flight
+                .remove(&key)
+                .map_or(job.generation, |(generation, _)| generation);
             match &outcome {
                 ThumbOutcome::Ready {
                     from_cache: true, ..
@@ -269,6 +304,9 @@ fn worker(shared: &Shared) {
             }
             if state.queue.is_empty() && state.in_flight.is_empty() {
                 shared.idle.notify_all();
+            } else if !state.queue.is_empty() {
+                // A job for this key with a newer snapshot may have been waiting for it.
+                shared.work.notify_one();
             }
             generation
         };
@@ -279,6 +317,9 @@ fn worker(shared: &Shared) {
             outcome,
             updated,
         });
-        (shared.wake)();
+        // A wake function that panics must not stop the worker; the result is already sent.
+        if catch_unwind(AssertUnwindSafe(|| (shared.wake)())).is_err() {
+            tracing::warn!("thumbnail wake function panicked; the worker goes on");
+        }
     }
 }

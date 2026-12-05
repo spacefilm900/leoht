@@ -198,3 +198,47 @@ fn the_real_workspace_obeys_the_rule_and_the_list_still_bites() {
         );
     }
 }
+
+#[test]
+fn a_model_crate_with_a_direct_window_handle_dependency_fails_with_the_real_list() {
+    // CodeRabbit on #21: ADR-0010 names `raw-window-handle` and `accesskit*`; the list must too.
+    let policy = parse_policy(include_str!("../gui-crates.txt")).unwrap();
+    let members = ["leoht-ui-model", "leoht-ui"];
+    for toolkit in [
+        "raw-window-handle",
+        "accesskit",
+        "accesskit_macos",
+        "accesskit_winit",
+    ] {
+        let graph = parse_metadata(&metadata(&members, &[("leoht-ui-model", toolkit)])).unwrap();
+        assert_eq!(
+            violations(&graph, &policy),
+            [format!(
+                "crate `leoht-ui-model` reaches `{toolkit}` through leoht-ui-model -> {toolkit}"
+            )],
+            "{toolkit}"
+        );
+    }
+}
+
+#[test]
+fn a_prefix_entry_covers_every_crate_that_starts_with_it() {
+    let policy = parse_policy("gui accesskit*\napp leoht-ui").unwrap();
+    let members = ["leoht-core", "leoht-ui"];
+    let graph = parse_metadata(&metadata(
+        &members,
+        &[
+            ("leoht-core", "accesskit_someday"),
+            ("leoht-core", "access"),
+        ],
+    ))
+    .unwrap();
+    assert_eq!(
+        violations(&graph, &policy),
+        ["crate `leoht-core` reaches `accesskit_someday` through leoht-core -> accesskit_someday"]
+    );
+    assert!(
+        parse_policy("gui *").is_err(),
+        "a bare star would forbid everything"
+    );
+}

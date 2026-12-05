@@ -8,35 +8,39 @@
 # crate that pulls one in, such as a file-dialog crate that brings a toolkit) adds it here in the
 # same PR.
 #
-# Format: `gui <crate name>` (a third-party GUI crate) or `app <workspace crate name>` (a
-# workspace crate that is allowed to use them: the front end itself), one per line.
+# Format: `gui <crate name>` (a third-party GUI crate), `gui <prefix>*` (every crate whose name
+# starts with the prefix: a whole family, including members added later) or
+# `app <workspace crate name>` (a workspace crate that is allowed to use them: the front end
+# itself), one per line.
 
 # The egui family
 gui egui
+gui egui-*
+gui egui_*
 gui eframe
 gui epaint
 gui emath
 gui ecolor
-gui egui-wgpu
-gui egui-winit
-gui egui_glow
-gui egui_extras
-gui egui_kittest
 
 # Windowing and graphics that only a front end needs
 gui winit
 gui wgpu
+gui wgpu-*
 gui glow
 gui glutin
+gui raw-window-handle
+gui raw-window-metal
+# Accessibility bridges to the platform's screen reader (ADR-0010 names `accesskit*`)
+gui accesskit*
 
 # Other toolkits that must never creep in
-gui iced
-gui slint
+gui iced*
+gui slint*
 gui gtk
 gui gtk4
 gui druid
 gui fltk
-gui tauri
+gui tauri*
 gui cocoa
 gui objc2-app-kit
 
