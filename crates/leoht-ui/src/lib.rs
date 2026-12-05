@@ -6,6 +6,7 @@
 //! all disk work is done by `leoht-backend` on its own threads.
 
 mod app;
+pub mod catalogue;
 mod central;
 pub mod demo;
 mod grid_panel;
