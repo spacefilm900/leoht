@@ -230,6 +230,15 @@ pub fn photo_count(count: u64) -> String {
     }
 }
 
+/// True if `text` has a word that starts like a Mac folder path: `/Users/…` or `~/…`. A slash
+/// between words ("and/or") or after a key symbol ("⌘/") is not one.
+fn looks_like_a_path(text: &str) -> bool {
+    text.split_whitespace().any(|word| {
+        let rest = word.strip_prefix("~/").or_else(|| word.strip_prefix('/'));
+        rest.is_some_and(|r| r.chars().next().is_some_and(char::is_alphanumeric))
+    })
+}
+
 /// Problems with one piece of text; empty if it is fine. This is the FR-FND-15 wording lint.
 #[must_use]
 pub fn lint(text: &str, kind: Kind) -> Vec<String> {
@@ -256,6 +265,9 @@ pub fn lint(text: &str, kind: Kind) -> Vec<String> {
         if let Some(term) = INTERNAL_TERMS.iter().find(|t| lower.starts_with(*t)) {
             problems.push(format!("uses the internal term `{term}` (in `{word}`)"));
         }
+    }
+    if looks_like_a_path(&plain) {
+        problems.push("contains a folder path".to_owned());
     }
     for odd in ["{", "}", "::", "\\", "0x", "://"] {
         if plain.contains(odd) {

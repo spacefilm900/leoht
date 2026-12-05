@@ -12,22 +12,41 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The string literals in one line of Rust: text between double quotes, skipping `'"'` and
-/// escaped quotes. Raw strings are not used in the model.
-fn literals(line: &str) -> Vec<String> {
-    let line = line.replace("'\"'", "''");
+/// True for a line that holds no screen text: a comment, an attribute (whose
+/// `reason = "..."` is for programmers, and which rustfmt may move to a line of its own), or
+/// a path or other machine text that happens to contain a space, marked `// not screen text`.
+fn is_code_note(line: &str) -> bool {
+    let t = line.trim_start();
+    t.starts_with("//")
+        || t.starts_with("#[")
+        || t.starts_with("#![")
+        || t.starts_with("reason =")
+        || line.trim_end().ends_with("// not screen text")
+}
+
+/// The string literals in Rust source with the line each starts on: text between double
+/// quotes, skipping `'"'` and escaped quotes. A literal may run over several lines; the scan
+/// keeps its place across them. Raw strings are not used in the model.
+fn literals(source: &str) -> Vec<(usize, String)> {
     let mut out = Vec::new();
-    let mut current: Option<String> = None;
-    let mut chars = line.chars();
-    while let Some(c) = chars.next() {
-        match (&mut current, c) {
-            (Some(text), '\\') => {
-                text.push(chars.next().unwrap_or(' '));
+    let mut current: Option<(usize, String)> = None;
+    for (n, raw) in source.lines().enumerate() {
+        if current.is_none() && is_code_note(raw) {
+            continue;
+        }
+        let line = raw.replace("'\"'", "''");
+        let mut chars = line.chars();
+        while let Some(c) = chars.next() {
+            match (&mut current, c) {
+                (Some((_, text)), '\\') => text.extend(chars.next()),
+                (Some(_), '"') => out.extend(current.take()),
+                (Some((_, text)), c) => text.push(c),
+                (None, '"') => current = Some((n, String::new())),
+                (None, _) => {}
             }
-            (Some(_), '"') => out.extend(current.take()),
-            (Some(text), c) => text.push(c),
-            (None, '"') => current = Some(String::new()),
-            (None, _) => {}
+        }
+        if let Some((_, text)) = &mut current {
+            text.push('\n');
         }
     }
     out
@@ -35,7 +54,7 @@ fn literals(line: &str) -> Vec<String> {
 
 /// True if a literal reads like words for a person.
 fn looks_like_visible_text(literal: &str) -> bool {
-    literal.contains(' ') && literal.chars().any(char::is_alphabetic)
+    literal.contains(char::is_whitespace) && literal.chars().any(char::is_alphabetic)
 }
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -51,26 +70,10 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 
 /// Offending `file:line: literal` entries in `source`.
 fn offenders(file: &str, source: &str) -> Vec<String> {
-    source
-        .lines()
-        .enumerate()
-        .filter(|(_, line)| {
-            let t = line.trim_start();
-            // Comments and attributes (whose `reason = "..."` is for programmers, and which
-            // rustfmt may move to a line of its own) are not screen text.
-            !t.starts_with("//")
-                && !t.starts_with("#[")
-                && !t.starts_with("#![")
-                && !t.starts_with("reason =")
-                // A path or other machine text that happens to contain a space, marked as such.
-                && !line.trim_end().ends_with("// not screen text")
-        })
-        .flat_map(|(n, line)| {
-            literals(line)
-                .into_iter()
-                .filter(|l| looks_like_visible_text(l))
-                .map(move |l| format!("{file}:{}: {l:?}", n + 1))
-        })
+    literals(source)
+        .into_iter()
+        .filter(|(_, l)| looks_like_visible_text(l))
+        .map(|(n, l)| format!("{file}:{}: {l:?}", n + 1))
         .collect()
 }
 
@@ -131,6 +134,9 @@ fn the_scan_itself_flags_sentences_and_ignores_code_like_literals() {
         "let a = \"Open the folder\";\nlet b = Button::new(\"Save as…\");",
     );
     assert_eq!(flagged.len(), 2, "{flagged:?}");
+    // A literal may run over several lines; it is still one sentence.
+    let multiline = offenders("x.rs", "let caption = \"Open the\nfolder\";\nlet b = 1;");
+    assert_eq!(multiline.len(), 1, "{multiline:?}");
     let fine = offenders(
         "x.rs",
         "let a = \"IMG_0001.jpg\";\n// \"a comment with words\"\n#[allow(x, reason = \"some words\")]\nlet p = \"Application Support\"; // not screen text\nlet c = '\"'; let d = \"{count}\";",

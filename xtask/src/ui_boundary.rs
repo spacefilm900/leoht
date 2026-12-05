@@ -19,8 +19,23 @@ use serde_json::Value;
 pub struct Policy {
     /// Third-party GUI crates nobody outside the front end may reach.
     pub gui: BTreeSet<String>,
+    /// Name prefixes (`gui accesskit*` in the file): every crate whose name starts with one is a
+    /// GUI crate too, so a family's next crate is caught without editing the list.
+    pub gui_prefixes: BTreeSet<String>,
     /// Workspace crates that make up the front end; they may use the GUI crates.
     pub app: BTreeSet<String>,
+}
+
+impl Policy {
+    /// True if `name` is a listed GUI crate, by exact name or by prefix.
+    #[must_use]
+    pub fn is_gui(&self, name: &str) -> bool {
+        self.gui.contains(name)
+            || self
+                .gui_prefixes
+                .iter()
+                .any(|p| name.starts_with(p.as_str()))
+    }
 }
 
 /// Parses `gui-crates.txt`.
@@ -32,14 +47,18 @@ pub fn parse_policy(text: &str) -> Result<Policy> {
             continue;
         }
         match line.split_once(' ') {
-            Some(("gui", name)) if !name.trim().is_empty() => {
-                policy.gui.insert(name.trim().to_owned())
+            Some(("gui", name)) if !name.trim().trim_end_matches('*').is_empty() => {
+                let name = name.trim();
+                match name.strip_suffix('*') {
+                    Some(prefix) => policy.gui_prefixes.insert(prefix.to_owned()),
+                    None => policy.gui.insert(name.to_owned()),
+                }
             }
             Some(("app", name)) if !name.trim().is_empty() => {
                 policy.app.insert(name.trim().to_owned())
             }
             _ => bail!(
-                "gui-crates.txt line {}: expected `gui <crate>` or `app <workspace crate>`",
+                "gui-crates.txt line {}: expected `gui <crate>`, `gui <prefix>*` or `app <workspace crate>`",
                 n + 1
             ),
         };
@@ -112,7 +131,7 @@ pub fn violations(graph: &Graph, policy: &Policy) -> Vec<String> {
         .map(|a| format!("`app {a}` in gui-crates.txt is not a workspace crate"))
         .collect();
 
-    let forbidden = |n: &str| policy.gui.contains(n) || policy.app.contains(n);
+    let forbidden = |n: &str| policy.is_gui(n) || policy.app.contains(n);
     for member in &graph.members {
         if policy.app.contains(graph.name(member)) {
             continue;
@@ -161,8 +180,10 @@ pub fn check(root: &Path) -> Result<()> {
     if problems.is_empty() {
         let checked = graph.members.len() - policy.app.len();
         println!(
-            "ui boundary: {checked} workspace crates, none reaches a GUI crate ({} listed)",
-            policy.gui.len()
+            "ui boundary: {checked} workspace crates, none reaches a GUI crate ({} names and {} \
+             prefixes listed)",
+            policy.gui.len(),
+            policy.gui_prefixes.len()
         );
         return Ok(());
     }

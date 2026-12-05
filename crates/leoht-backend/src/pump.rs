@@ -13,7 +13,7 @@ use crate::writer::WriterMsg;
 
 /// The event for one answer.
 fn event_for(result: &ThumbResult) -> Event {
-    let path = result.key.path.clone();
+    let path = result.key.path.as_str().to_owned();
     let generation = result.generation;
     let kind = match &result.outcome {
         ThumbOutcome::Ready { file, .. } => {
