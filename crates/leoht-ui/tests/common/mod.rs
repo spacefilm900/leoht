@@ -1,7 +1,11 @@
 //! Shared set-up for the app's headless tests: a temporary trial folder with the sample photos,
 //! and a harness that steps until the backend's answers have arrived.
 
-#![allow(clippy::unwrap_used, dead_code, reason = "tests; each test file uses part of this")]
+#![allow(
+    clippy::unwrap_used,
+    dead_code,
+    reason = "tests; each test file uses part of this"
+)]
 
 use std::time::{Duration, Instant};
 
@@ -72,4 +76,3 @@ pub fn step_until(harness: &mut Harness<'_, LeohtApp>, done: impl Fn(&LeohtApp) 
 pub fn folder_view(app: &LeohtApp) -> Option<View> {
     app.session().map(leoht_ui::session::Session::view)
 }
-

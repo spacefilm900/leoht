@@ -313,7 +313,10 @@ impl Session {
         // Nothing selected yet (the first list, or every list so far was empty): the remembered
         // folder if it is there, else the top folder. The wish is kept until it can be met.
         if view.selected().is_none() {
-            let wanted = self.wanted.clone().unwrap_or_else(|| first_with_photos(view));
+            let wanted = self
+                .wanted
+                .clone()
+                .unwrap_or_else(|| first_with_photos(view));
             if view.select(&wanted) == TreeEffect::Nothing {
                 view.select("");
             }

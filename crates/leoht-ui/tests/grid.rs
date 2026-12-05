@@ -35,7 +35,9 @@ fn samples_with_damage() -> (common::Fixture, egui_kittest::Harness<'static, Leo
     let mut h = harness(&fixture.places);
     h.run();
     h.get_by_label(Str::OpenSamplesLabel.text()).click();
-    step_until(&mut h, |app| app.session().and_then(|s| s.photos()).is_some());
+    step_until(&mut h, |app| {
+        app.session().and_then(|s| s.photos()).is_some()
+    });
     (fixture, h)
 }
 
