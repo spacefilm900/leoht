@@ -2,13 +2,16 @@
 //! folder for the read-only check, and Help > Copy trial details, which checks the folder
 //! again, builds a short report and copies it. All disk work runs on threads of its own.
 
-use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, channel};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
+use camino::{Utf8Path, Utf8PathBuf};
 use eframe::egui;
 use leoht_ui_model::{Menu, Str};
 
 use super::LeohtApp;
+pub(super) use super::baseline::{Baseline, FailUnlessFinished};
 use crate::folder_check::{self, Comparison};
 use crate::session::Scan;
 
@@ -22,19 +25,44 @@ pub(super) struct Details {
     text: Option<String>,
     /// True if it reached the clipboard.
     copied: bool,
+    /// True if the report could not be made.
+    failed: bool,
     /// The report being made.
     waiting: Option<Receiver<(String, bool)>>,
     /// The window is open.
     open: bool,
+    /// The first record of the folder opened last, and that folder.
+    baseline: Option<(Utf8PathBuf, Arc<Baseline>)>,
 }
 
+impl Details {
+    /// Takes the report if it is ready; a report that can no longer come is a failure.
+    fn poll(&mut self) {
+        let Some(waiting) = &self.waiting else {
+            return;
+        };
+        match waiting.try_recv() {
+            Ok((text, copied)) => {
+                self.text = Some(text);
+                self.copied = copied;
+            }
+            Err(TryRecvError::Disconnected) => self.failed = true,
+            Err(TryRecvError::Empty) => return,
+        }
+        self.waiting = None;
+    }
+}
+
+/// How the folder check came out: `Ok(None)` if no folder of the user's own was opened.
+type Check = Result<Option<Comparison>, ()>;
+
 /// What the report says about the folder check.
-fn check_line(result: Option<std::io::Result<Comparison>>) -> (String, Option<usize>) {
+fn check_line(result: Check) -> (String, Option<usize>) {
     match result {
-        None => (Str::TrialCheckNotYet.text().to_owned(), None),
-        Some(Err(_)) => (Str::TrialCheckFailed.text().to_owned(), None),
-        Some(Ok(c)) if c.unchanged() => (Str::TrialCheckUnchanged.text().to_owned(), Some(c.files)),
-        Some(Ok(c)) => {
+        Ok(None) => (Str::TrialCheckNotYet.text().to_owned(), None),
+        Err(()) => (Str::TrialCheckFailed.text().to_owned(), None),
+        Ok(Some(c)) if c.unchanged() => (Str::TrialCheckUnchanged.text().to_owned(), Some(c.files)),
+        Ok(Some(c)) => {
             let mut line = Str::TrialCheckChanged.with_count(c.changed.len() as u64);
             for path in c.changed.iter().take(10) {
                 line.push('\n');
@@ -49,10 +77,27 @@ fn check_line(result: Option<std::io::Result<Comparison>>) -> (String, Option<us
 /// The facts the report needs from the window, gathered on the drawing thread.
 struct Facts {
     data_dir: Option<PathBuf>,
-    root: Option<String>,
+    root: Option<Utf8PathBuf>,
+    baseline: Option<Arc<Baseline>>,
     folder_name: String,
     scan: Option<Scan>,
     scale: f32,
+}
+
+/// Compares the folder with its first record, once that record is made.
+fn check(facts: &Facts) -> Check {
+    let (Some(data), Some(root)) = (&facts.data_dir, &facts.root) else {
+        return Ok(None);
+    };
+    if facts.baseline.as_ref().is_some_and(|b| !b.wait()) {
+        return Err(());
+    }
+    let data = Utf8Path::from_path(data).ok_or(())?;
+    let Some(kept) = folder_check::read_kept(data, root).map_err(|_| ())? else {
+        return Ok(None);
+    };
+    let now = folder_check::snapshot(root, Some(data)).map_err(|_| ())?;
+    Ok(Some(folder_check::compare(&kept, &now)))
 }
 
 /// One line of the report: its label and its value.
@@ -68,13 +113,7 @@ fn report(facts: &Facts) -> String {
         .ok()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
         .unwrap_or_default();
-    let check = match (&facts.data_dir, &facts.root) {
-        (Some(data), Some(root)) => folder_check::read_kept(data, root).map(|kept| {
-            folder_check::snapshot(Path::new(root)).map(|now| folder_check::compare(&kept, &now))
-        }),
-        _ => None,
-    };
-    let (check, files) = check_line(check);
+    let (check, files) = check_line(check(facts));
     let photos = match facts.scan {
         Some(Scan::Done { photos, damaged: _ }) => format!(
             "{} {}",
@@ -134,28 +173,45 @@ pub(super) fn menu_items(menu: Menu, ui: &mut egui::Ui) -> bool {
 impl LeohtApp {
     /// In the trial: records the folder's files the first time it is opened (not the bundled
     /// samples, which CI checks byte for byte).
-    pub(super) fn trial_folder_opened(&self, folder: &Path) {
+    pub(super) fn trial_folder_opened(&mut self, folder: &Utf8Path) {
         let Some(data) = self.places.as_ref().and_then(|p| p.data_dir.clone()) else {
             return;
         };
         let samples = self.places.as_ref().and_then(|p| p.samples_dir.clone());
-        if !TRIAL || samples.as_deref() == Some(folder) {
+        if !TRIAL || samples.as_deref() == Some(folder.as_std_path()) {
             return;
         }
-        let folder = folder.to_path_buf();
-        let _ = std::thread::Builder::new()
+        let baseline = Arc::new(Baseline::default());
+        self.details.baseline = Some((folder.to_owned(), Arc::clone(&baseline)));
+        let Ok(data) = Utf8PathBuf::from_path_buf(data) else {
+            baseline.finish(false);
+            return;
+        };
+        let folder = folder.to_owned();
+        let guard = FailUnlessFinished(Arc::clone(&baseline));
+        let spawned = std::thread::Builder::new()
             .name("leoht-check".to_owned())
             .spawn(move || {
-                let _ = folder_check::keep_first(&data, &folder);
+                guard
+                    .0
+                    .finish(folder_check::keep_first(&data, &folder).is_ok());
             });
+        if spawned.is_err() {
+            baseline.finish(false);
+        }
     }
 
     pub(super) fn start_details(&mut self, ctx: &egui::Context) {
         let samples = self.places.as_ref().and_then(|p| p.samples_dir.clone());
-        let root = self.session.as_ref().map(|s| s.root().to_owned());
-        let own = root.filter(|r| samples.as_deref() != Some(Path::new(r)));
+        let root = self.session.as_ref().map(|s| Utf8PathBuf::from(s.root()));
+        let own = root.filter(|r| samples.as_deref() != Some(r.as_std_path()));
+        let baseline = self.details.baseline.take();
         let facts = Facts {
             data_dir: self.places.as_ref().and_then(|p| p.data_dir.clone()),
+            baseline: baseline
+                .as_ref()
+                .filter(|(folder, _)| Some(folder) == own.as_ref())
+                .map(|(_, b)| Arc::clone(b)),
             folder_name: self
                 .session
                 .as_ref()
@@ -167,6 +223,7 @@ impl LeohtApp {
         };
         let (done, waiting) = channel();
         let ctx = ctx.clone();
+        // If the thread cannot start, `done` is dropped with it and the window says so.
         let _ = std::thread::Builder::new()
             .name("leoht-details".to_owned())
             .spawn(move || {
@@ -178,36 +235,32 @@ impl LeohtApp {
         self.details = Details {
             waiting: Some(waiting),
             open: true,
+            baseline,
             ..Details::default()
         };
     }
 
     /// Draws the trial details window while it is open.
     pub(super) fn trial_window(&mut self, ctx: &egui::Context) {
-        if let Some((text, copied)) = self
-            .details
-            .waiting
-            .as_ref()
-            .and_then(|w| w.try_recv().ok())
-        {
-            self.details.text = Some(text);
-            self.details.copied = copied;
-            self.details.waiting = None;
-        }
+        self.details.poll();
         if !self.details.open {
             return;
         }
         let mut open = true;
+        let details = &self.details;
         egui::Window::new(Str::TrialDetailsTitle.text())
             .open(&mut open)
             .collapsible(false)
-            .show(ctx, |ui| match &self.details.text {
+            .show(ctx, |ui| match &details.text {
+                None if details.failed => {
+                    ui.label(Str::TrialDetailsFailed.text());
+                }
                 None => {
                     ui.label(Str::TrialDetailsWorking.text());
                     ui.add(egui::Spinner::new());
                 }
                 Some(text) => {
-                    let note = if self.details.copied {
+                    let note = if details.copied {
                         Str::TrialDetailsCopied
                     } else {
                         Str::TrialDetailsNotCopied
@@ -222,38 +275,5 @@ impl LeohtApp {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_report_without_a_folder_says_it_was_not_checked() {
-        let text = report(&Facts {
-            data_dir: None,
-            root: None,
-            folder_name: String::new(),
-            scan: None,
-            scale: 2.0,
-        });
-        assert!(text.contains(Str::TrialCheckNotYet.text()), "{text}");
-        assert!(text.starts_with(Str::TrialLineHeading.text()));
-    }
-
-    #[test]
-    fn a_report_on_an_untouched_folder_says_unchanged() {
-        let photos = tempfile::tempdir().unwrap();
-        let data = tempfile::tempdir().unwrap();
-        std::fs::write(photos.path().join("a.jpg"), b"a").unwrap();
-        folder_check::keep_first(data.path(), photos.path()).unwrap();
-        let text = report(&Facts {
-            data_dir: Some(data.path().to_path_buf()),
-            root: Some(photos.path().to_string_lossy().into_owned()),
-            folder_name: "Trip".to_owned(),
-            scan: Some(Scan::Done {
-                photos: 1,
-                damaged: 0,
-            }),
-            scale: 1.0,
-        });
-        assert!(text.contains(Str::TrialCheckUnchanged.text()), "{text}");
-    }
-}
+#[path = "trial_tests.rs"]
+mod tests;

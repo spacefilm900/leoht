@@ -111,25 +111,33 @@ jobs:
         run: cargo xtask package-ui-trial --out target/ui-trial
 
       - name: Cold-start rehearsal
-        run: |
-          trial/app/rehearse.sh target/ui-trial/leoht-trial-macos-arm64.zip --report target/ui-trial/rehearsal.md
-          cat target/ui-trial/rehearsal.md >> "$GITHUB_STEP_SUMMARY"
+        run: trial/app/rehearse.sh target/ui-trial/leoht-trial-macos-arm64.zip --report target/ui-trial/rehearsal.md
+
+      # The record is wanted most when the rehearsal failed.
+      - name: Rehearsal record in the job summary
+        if: ${{ !cancelled() && hashFiles('target/ui-trial/rehearsal.md') != '' }}
+        run: cat target/ui-trial/rehearsal.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Walkthrough capture for the usability review
+        if: ${{ !cancelled() }}
         run: cargo xtask walkthrough --out target/walkthrough
 
-      # Artifacts only: visible to people with access to this repository for 14 days.
+      # Artifacts only: visible to people with access to this repository for 14 days. They are
+      # uploaded after a failure too (whatever files exist), and the failed step still fails
+      # the job.
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
           name: leoht-app-trial-macos-arm64
           path: |
             target/ui-trial/leoht-trial-macos-arm64.zip
             target/ui-trial/rehearsal.md
           retention-days: 14
-          if-no-files-found: error
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
           name: walkthrough
           path: target/walkthrough
           retention-days: 14
-          if-no-files-found: error
+          if-no-files-found: warn
