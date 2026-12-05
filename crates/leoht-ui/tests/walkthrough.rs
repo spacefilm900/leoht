@@ -91,6 +91,10 @@ fn flows(dir: &Path, theme: Theme, ppp: f32, log: &mut String) {
     let mut h = harness_for(&fixture.places, None, theme, ppp);
     cap.shot(&mut h, "U1", "first-screen", "start the app");
     h.get_by_label(Str::OpenSamplesLabel.text()).click();
+    // Only this capture waits for the scan: later folders (to-check) appear when it ends. A
+    // folder that cannot be opened never finishes a scan, so the wait is not in `shot`.
+    h.run_steps(2);
+    step_until(&mut h, |app| app.is_settled() && app.is_scanned());
     cap.shot(&mut h, "U1", "samples-open", "click Try the sample photos");
     h.get_by_label(Str::MenuFile.text()).click();
     cap.shot(&mut h, "U1", "file-menu", "click File");
@@ -133,7 +137,7 @@ fn flows(dir: &Path, theme: Theme, ppp: f32, log: &mut String) {
     cap.shot(&mut h, "U5", "shortcut-sheet", "press Command-slash");
     let mut missing = harness_for(
         &fixture.places,
-        Some("/Volumes/Gone/Photos".into()),
+        Some(fixture.dir.path().join("gone").join("Photos")),
         theme,
         ppp,
     );

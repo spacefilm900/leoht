@@ -10,6 +10,7 @@ use leoht_ui_model::prefs::Preferences;
 use leoht_ui_model::strings::{scan_done_status, scan_running_status};
 use leoht_ui_model::{Action, ErrorKind, Scope, Str};
 
+mod baseline;
 mod grid;
 mod trial;
 
@@ -135,7 +136,6 @@ impl LeohtApp {
             self.session = Some(Session::not_opened(kind, opening));
             return;
         };
-        self.trial_folder_opened(folder);
         let link = self.link.get_or_insert_with(|| Link::start(ctx));
         let remembered = (self.prefs.last_folder.as_deref() == Some(root))
             .then(|| self.prefs.selected_folder.clone())
@@ -154,6 +154,7 @@ impl LeohtApp {
         self.textures.clear();
         self.grid_selected = None;
         self.session = Some(session);
+        self.trial_folder_opened(camino::Utf8Path::new(root));
         self.prefs.last_folder = Some(root.to_owned());
         self.remember();
     }
@@ -221,6 +222,14 @@ impl LeohtApp {
     #[must_use]
     pub const fn grid_selected(&self) -> Option<usize> {
         self.grid_selected
+    }
+
+    /// True when no folder is open or its scan has finished.
+    #[must_use]
+    pub fn is_scanned(&self) -> bool {
+        self.session
+            .as_ref()
+            .is_none_or(|s| matches!(s.scan(), Scan::Done { .. }))
     }
 
     /// True once the screen has nothing left to fill in: the folder list is there and every
