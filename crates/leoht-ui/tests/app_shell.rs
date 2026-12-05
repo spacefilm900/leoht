@@ -3,77 +3,14 @@
 
 #![allow(clippy::unwrap_used, reason = "tests")]
 
-use std::time::{Duration, Instant};
+mod common;
 
-use camino::Utf8PathBuf;
-use egui_kittest::Harness;
+use common::{build, fixture, folder_view, harness, step_until};
 use egui_kittest::kittest::Queryable;
-use leoht_ui::places::Places;
 use leoht_ui::session::View;
 use leoht_ui::{LeohtApp, StartOptions};
 use leoht_ui_model::Str;
 use leoht_ui_model::prefs::Preferences;
-
-struct Fixture {
-    _dir: tempfile::TempDir,
-    places: Places,
-}
-
-fn fixture(with_samples: bool) -> Fixture {
-    let dir = tempfile::tempdir().unwrap();
-    let root = Utf8PathBuf::from_path_buf(dir.path().to_path_buf()).unwrap();
-    let samples = root.join("samples");
-    if with_samples {
-        std::fs::create_dir_all(&samples).unwrap();
-        leoht_testkit::trial::write_trial_samples(&samples).unwrap();
-    }
-    let places = Places {
-        data_dir: Some(root.join("data").into()),
-        cache_dir: Some(root.join("data/cache").into()),
-        samples_dir: with_samples.then(|| samples.into()),
-    };
-    Fixture { _dir: dir, places }
-}
-
-fn harness(places: &Places) -> Harness<'static, LeohtApp> {
-    let app = LeohtApp::new(
-        StartOptions {
-            places: Some(places.clone()),
-            fresh: true,
-            ..StartOptions::default()
-        },
-        Preferences::default(),
-    );
-    build(app)
-}
-
-/// A harness with the system's fonts, as the real window has (eframe adds the same provider).
-fn build(app: LeohtApp) -> Harness<'static, LeohtApp> {
-    Harness::builder()
-        .with_size([900.0, 600.0])
-        .with_accessibility_check(false)
-        .with_context_setup(|ctx| {
-            ctx.add_font_provider(std::sync::Arc::new(
-                egui_system_font_provider::SystemFontProvider::new(),
-            ));
-        })
-        .build_ui_state(|ui, app: &mut LeohtApp| app.draw(ui), app)
-}
-
-/// Steps until `done` is true (the backend works on its own threads) or ten seconds pass.
-fn step_until(harness: &mut Harness<'_, LeohtApp>, done: impl Fn(&LeohtApp) -> bool) {
-    let start = Instant::now();
-    while !done(harness.state()) {
-        assert!(start.elapsed() < Duration::from_secs(10), "timed out");
-        harness.step();
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    harness.run_steps(2);
-}
-
-fn folder_view(app: &LeohtApp) -> Option<View> {
-    app.session().map(leoht_ui::session::Session::view)
-}
 
 #[test]
 fn the_first_screen_has_one_main_button_and_the_samples_button() {
@@ -152,7 +89,7 @@ fn the_down_arrow_moves_to_the_next_folder() {
         .selected()
         .map(str::to_owned);
     assert_ne!(first, now);
-    assert_eq!(first.as_deref(), Some(""));
+    assert_eq!(first.as_deref(), Some("2024-summer-trip"));
 }
 
 #[test]

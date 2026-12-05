@@ -95,6 +95,7 @@ strings! {
     FolderListHeading, Label, "Folders";
     SortByLabel, Label, "Sort by";
     NoticeOkLabel, Label, "OK";
+    PhotoSizeLabel, Label, "Photo size";
     ChooseFolderDialogTitle, Title, "Choose a folder of photos";
     OpeningTitle, Title, "Opening the folder…";
     ScanRunningStatus, Message, "Looking through the folder: {count} photos so far.";

@@ -9,9 +9,16 @@ use leoht_ui_model::empty_states::EmptyState;
 use leoht_ui_model::prefs::Preferences;
 use leoht_ui_model::{Action, ErrorKind, Scope, Str};
 
+mod grid;
+
+use leoht_ui_model::grid::GridLayout;
+
+use crate::grid_panel::Texture;
 use crate::link::Link;
+use crate::loader::Loader;
+use crate::lru::ByteLru;
 use crate::places::Places;
-use crate::session::{Scan, Session};
+use crate::session::{Scan, Session, View};
 use crate::tree_panel::TreeInput;
 use crate::{central, input, menu, shortcuts, system, tree_panel};
 
@@ -27,7 +34,11 @@ pub struct StartOptions {
 }
 
 /// The application state.
-#[derive(Debug, Default)]
+#[derive(Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches: a window open, a scroll asked for, a dialog asked for, the focus"
+)]
 pub struct LeohtApp {
     places: Option<Places>,
     prefs: Preferences,
@@ -38,6 +49,22 @@ pub struct LeohtApp {
     scroll_tree: bool,
     choose_folder: bool,
     start_with: Option<PathBuf>,
+    grid_focused: bool,
+    loader: Option<Loader>,
+    textures: ByteLru<String, Texture>,
+    grid_generation: u64,
+    grid_selected: Option<usize>,
+    grid_scroll: f32,
+    grid_layout: Option<GridLayout>,
+    reveal: Option<usize>,
+}
+
+impl std::fmt::Debug for LeohtApp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LeohtApp")
+            .field("session", &self.session)
+            .finish_non_exhaustive()
+    }
 }
 
 impl LeohtApp {
@@ -111,7 +138,7 @@ impl LeohtApp {
             | Action::PreviousFolder
             | Action::NextFolder => tree,
             Action::CloseViewer => self.show_shortcuts,
-            _ => false,
+            other => self.can_in_grid(other),
         }
     }
 
@@ -121,11 +148,31 @@ impl LeohtApp {
 
     /// Which part of the window has the keyboard.
     fn focus(&self) -> Scope {
-        if self.session.as_ref().and_then(Session::tree).is_some() {
-            Scope::Folders
-        } else {
+        if self.session.as_ref().and_then(Session::tree).is_none() {
             Scope::Everywhere
+        } else if self.grid_focused {
+            Scope::Grid
+        } else {
+            Scope::Folders
         }
+    }
+
+    /// Which part of the window has the keyboard, for tests and the walkthrough.
+    #[must_use]
+    pub fn focused(&self) -> Scope {
+        self.focus()
+    }
+
+    /// The selected photo in the grid.
+    #[must_use]
+    pub const fn grid_selected(&self) -> Option<usize> {
+        self.grid_selected
+    }
+
+    /// Thumbnails on the GPU now, and their bytes.
+    #[must_use]
+    pub fn textures_held(&self) -> (usize, usize) {
+        (self.textures.len(), self.textures.bytes())
     }
 
     /// Takes in the backend's news.
@@ -164,13 +211,17 @@ impl LeohtApp {
             Action::ShowShortcuts => self.show_shortcuts = !self.show_shortcuts,
             Action::CloseViewer => self.show_shortcuts = false,
             Action::TryAgain => self.try_again(ctx),
-            other => {
+            Action::ExpandFolder
+            | Action::CollapseFolder
+            | Action::PreviousFolder
+            | Action::NextFolder => {
                 if let (Some(link), Some(session)) = (&self.link, &mut self.session) {
-                    link.send(session.handle(other));
+                    link.send(session.handle(action));
                     self.scroll_tree = true;
                     self.remember();
                 }
             }
+            other => self.grid_action(other),
         }
     }
 
@@ -198,10 +249,13 @@ impl LeohtApp {
         };
         for item in input {
             match item {
-                TreeInput::Select(path) => link.send(session.select(&path)),
+                TreeInput::Select(path) => {
+                    link.send(session.select(&path));
+                    self.grid_focused = false;
+                }
                 TreeInput::Toggle(path) => link.send(session.toggle(&path)),
                 TreeInput::Sort(sort) => {
-                    session.set_sort(sort);
+                    link.send(session.set_sort(sort));
                     self.prefs.sort = sort;
                 }
                 TreeInput::Menu(path, Action::RevealInFinder) => {
@@ -251,8 +305,9 @@ impl LeohtApp {
                     .resizable(true)
                     .default_size(240.0)
                     .show(ui, |ui| {
+                        let focused = !self.grid_focused;
                         tree_input =
-                            tree_panel::draw(ui, tree, session.sort(), true, self.scroll_tree);
+                            tree_panel::draw(ui, tree, session.sort(), focused, self.scroll_tree);
                     });
             }
         }
@@ -266,9 +321,14 @@ impl LeohtApp {
                 });
                 ui.separator();
             }
-            let pressed = match &self.session {
+            let view = self.session.as_ref().map(Session::view);
+            let pressed = match view {
                 None => central::empty(ui, EmptyState::FIRST_SCREEN, |a| self.can(a)),
-                Some(session) => central::view(ui, &session.view(), |a| self.can(a)),
+                Some(View::Folder { name, photos }) => {
+                    self.draw_grid(ui, &name, photos);
+                    None
+                }
+                Some(other) => central::view(ui, &other, |a| self.can(a)),
             };
             actions.extend(pressed);
         });

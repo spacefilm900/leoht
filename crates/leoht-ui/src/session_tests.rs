@@ -109,7 +109,7 @@ fn an_answer_for_an_old_generation_is_dropped() {
 fn a_folder_with_no_photos_of_its_own_says_so() {
     let mut session = opened();
     session.on_event(folders(&[("a", 2)]));
-    assert_eq!(session.tree().unwrap().selected(), Some(""));
+    session.select("");
     assert_eq!(session.view(), View::FolderEmpty);
 }
 
@@ -200,4 +200,71 @@ fn an_empty_first_list_still_selects_the_top_folder_once_photos_arrive() {
     let commands = session.on_event(folders(&[("", 1), ("a", 2)]));
     assert_eq!(session.tree().unwrap().selected(), Some("a"));
     assert_eq!(counts(&commands), vec![("a".to_owned(), 1)]);
+}
+
+fn rows(commands: &[Command]) -> Vec<(String, usize, u64)> {
+    commands
+        .iter()
+        .filter_map(|c| match c {
+            Command::Rows {
+                folder,
+                len,
+                generation,
+                ..
+            } => Some((folder.clone(), *len, *generation)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_count_answer_asks_for_all_the_folders_photos() {
+    let mut session = opened();
+    session.on_event(folders(&[("", 3)]));
+    let commands = session.on_event(Event::Count {
+        folder: String::new(),
+        generation: 1,
+        count: 3,
+    });
+    assert_eq!(rows(&commands), vec![(String::new(), 3, 1)]);
+    assert_eq!(session.photos().unwrap().len(), 3);
+}
+
+#[test]
+fn the_same_count_again_keeps_the_tiles_and_asks_nothing() {
+    let mut session = opened();
+    session.on_event(folders(&[("", 3)]));
+    let count = Event::Count {
+        folder: String::new(),
+        generation: 1,
+        count: 3,
+    };
+    session.on_event(count.clone());
+    session.on_event(Event::ThumbnailReady {
+        path: "a.jpg".to_owned(),
+        edge: 256,
+        generation: 1,
+        file: "/c/a.jpg".to_owned(),
+    });
+    assert_eq!(session.on_event(count), Vec::new());
+}
+
+#[test]
+fn changing_the_sort_starts_a_new_generation_and_asks_again() {
+    let mut session = opened();
+    session.on_event(folders(&[("", 3)]));
+    let commands = session.set_sort(Sort {
+        key: SortKey::Date,
+        descending: true,
+    });
+    assert_eq!(counts(&commands), vec![(String::new(), 2)]);
+    assert!(session.photos().is_none());
+}
+
+#[test]
+fn with_no_photos_in_the_top_folder_the_first_folder_with_photos_is_selected() {
+    let mut session = opened();
+    session.on_event(folders(&[("b", 2), ("a/inner", 1), ("c", 3)]));
+    // "a" itself has none of its own; "b" is the first shown folder that has some.
+    assert_eq!(session.tree().unwrap().selected(), Some("b"));
 }

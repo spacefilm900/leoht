@@ -8,9 +8,13 @@
 mod app;
 mod central;
 pub mod demo;
+mod grid_panel;
 pub mod input;
 mod link;
+mod loader;
+pub mod lru;
 mod menu;
+pub mod photos;
 pub mod places;
 pub mod session;
 mod shortcuts;
