@@ -139,6 +139,27 @@ fn a_folder_that_holds_or_lies_inside_the_working_folder_is_refused() {
     assert!(keep_first(&data, &other).is_ok());
 }
 
+#[cfg(unix)]
+#[test]
+fn a_working_folder_not_made_yet_and_reached_through_a_link_still_overlaps() {
+    let (_t, real) = temp();
+    let trial = real.join("trial");
+    std::fs::create_dir_all(&trial).unwrap();
+    std::fs::write(trial.join("a.jpg"), b"a").unwrap();
+    let alias = real.join("alias");
+    std::os::unix::fs::symlink(&real, &alias).unwrap();
+    // The working folder does not exist yet and is reached through a link.
+    let data = alias.join("trial").join("data");
+    assert!(matches!(
+        keep_first(&data, &trial),
+        Err(CheckError::Overlaps)
+    ));
+    assert!(!trial.join("data").exists());
+    // Not made yet, but plainly elsewhere: no overlap, so the first record is kept.
+    let (_o, other) = temp();
+    assert!(keep_first(&other.join("data"), &trial).is_ok());
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn a_name_that_is_not_utf8_is_refused_rather_than_renamed() {
