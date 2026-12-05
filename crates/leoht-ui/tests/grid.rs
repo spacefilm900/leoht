@@ -81,6 +81,10 @@ fn a_damaged_sample_says_why_on_its_tile() {
         kind,
         ErrorKind::DamagedEmpty | ErrorKind::DamagedStart | ErrorKind::DamagedPicture
     ));
+    // What the tile itself tells the user: the reason and what to do, not just a stored kind.
+    let info = kind.info();
+    let _ = h.get_by_label_contains(info.title.text());
+    let _ = h.get_by_label_contains(info.explanation.text());
 }
 
 #[test]
@@ -126,4 +130,20 @@ fn textures_never_pass_the_budget() {
     let (_fixture, mut h) = samples_with_damage();
     step_until(&mut h, |app| tiles(app).2 == 0);
     assert!(h.state().textures_held().1 <= TEXTURE_BUDGET_BYTES);
+}
+
+#[test]
+fn opening_another_library_drops_the_pictures_of_the_last_one() {
+    let (fixture, mut h) = samples_with_damage();
+    step_until(&mut h, |app| app.textures_held().0 > 0);
+    // Another library with the same relative paths: none of the old pictures may be reused.
+    let copy = fixture.dir.path().join("copy");
+    std::fs::create_dir_all(&copy).unwrap();
+    leoht_testkit::trial::write_trial_samples(
+        &camino::Utf8PathBuf::from_path_buf(copy.clone()).unwrap(),
+    )
+    .unwrap();
+    let ctx = h.ctx.clone();
+    h.state_mut().open(&ctx, &copy);
+    assert_eq!(h.state().textures_held(), (0, 0));
 }

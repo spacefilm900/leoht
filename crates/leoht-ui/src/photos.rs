@@ -102,6 +102,10 @@ impl FolderPhotos {
             let Some(slot) = self.entries.get_mut(at) else {
                 break;
             };
+            // A refreshed window may hold another photo here now: forget the old one's place.
+            if let Some(old) = slot.as_ref().filter(|old| old.path != photo.path) {
+                self.index.remove(&old.path);
+            }
             self.index.insert(photo.path.clone(), at);
             *slot = Some(photo);
         }
@@ -149,8 +153,14 @@ impl FolderPhotos {
         self.index.get(path).copied()
     }
 
-    /// A thumbnail file is ready for `path`.
+    /// A thumbnail file is ready for `path`. Sizes are made separately and can finish in any
+    /// order, so a smaller one never replaces a sharper one already there.
     pub fn take_ready(&mut self, path: &str, edge: u32, file: &str) {
+        if let Some(Tile::Ready { edge: have, .. }) = self.tiles.get(path)
+            && *have > edge
+        {
+            return;
+        }
         self.tiles.insert(
             path.to_owned(),
             Tile::Ready {
