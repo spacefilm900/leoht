@@ -167,6 +167,12 @@ fn a_frame_costs_the_same_at_a_thousand_photos_and_at_a_hundred_thousand() {
 }
 
 proptest! {
+    // Fixed seed: a failure seen once is seen again (review checklist: deterministic tests).
+    #![proptest_config(ProptestConfig {
+        rng_seed: proptest::test_runner::RngSeed::Fixed(0x6_21D),
+        ..ProptestConfig::default()
+    })]
+
     #[test]
     fn rows_cover_every_photo_exactly(width in 1.0f32..4000.0, tile in 16.0f32..600.0, gap in 0.0f32..30.0, count in 0usize..300_000) {
         let l = GridLayout::new(GridSpec { width, tile, gap, caption: 18.0, count });
@@ -219,4 +225,34 @@ proptest! {
         if matches!(step, Step::Up) { prop_assert!(to <= start.min(count - 1)); }
         if matches!(step, Step::Down) { prop_assert!(to >= start.min(count - 1)); }
     }
+}
+
+fn rabbit_spec() -> GridSpec {
+    GridSpec {
+        width: 450.0,
+        tile: 100.0,
+        gap: 10.0,
+        caption: 20.0,
+        count: 400,
+    }
+}
+
+#[test]
+fn a_viewport_with_no_height_shows_no_photos() {
+    let l = GridLayout::new(rabbit_spec());
+    for viewport in [0.0, -5.0, f32::NAN] {
+        let v = l.visible(67.5, viewport, ScrollDirection::Still);
+        assert!(v.rows.is_empty() && v.items.is_empty(), "{viewport}: {v:?}");
+    }
+}
+
+#[test]
+fn moving_along_a_row_taller_than_the_view_does_not_jump() {
+    let l = GridLayout::new(rabbit_spec());
+    let first = l.scroll_to_reveal(0, 0.0, 50.0);
+    assert_eq!(l.scroll_to_reveal(1, first, 50.0), first);
+    // Already inside the row: stay where the person scrolled to.
+    assert_eq!(l.scroll_to_reveal(2, 30.0, 50.0), 30.0);
+    // A row taller than the view, reached from elsewhere, is shown from its top.
+    assert_eq!(l.scroll_to_reveal(4, 0.0, 50.0), l.row_top(1));
 }

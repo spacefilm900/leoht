@@ -156,7 +156,8 @@ fn a_failing_source_fails_every_question_with_its_kind() {
     assert_eq!(s.folders().unwrap_err().kind, ErrorKind::FolderMissing);
     assert!(s.photo_count("").is_err());
     assert!(s.window("", Sort::default(), 0, 1).is_err());
-    assert_eq!(s.window_calls(), 0);
+    // A failed call is still a call; it serves no photos.
+    assert_eq!((s.window_calls(), s.photos_served()), (1, 0));
 }
 
 #[test]
