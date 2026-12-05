@@ -1,4 +1,6 @@
-# Gt-LIB command-line trial build (docs/process/trials/gt-lib.md).
+# Trial builds: the Gt-LIB command-line trial (docs/process/trials/gt-lib.md) and the Gt-BRW
+# app trial (docs/process/trials/gt-brw.md, job `ui-trial-zip`, which also captures the
+# usability review's walkthrough on a real Mac).
 #
 # Builds the trial binary (`--features trial`) on macOS arm64, packages it with try.sh, the README
 # and the generated sample photos into leoht-trial-macos-arm64.zip, checks it (no HEIC decoding,
@@ -16,6 +18,9 @@ on:
   pull_request:
     paths:
       - "trial/**"
+      - "crates/leoht-ui/**"
+      - "crates/leoht-ui-model/**"
+      - "crates/leoht-backend/**"
       - "crates/leoht-cli/**"
       - "crates/leoht-testkit/**"
       - "xtask/**"
@@ -81,5 +86,50 @@ jobs:
           path: |
             target/trial/leoht-trial-macos-arm64.zip
             target/trial/rehearsal.md
+          retention-days: 14
+          if-no-files-found: error
+
+  ui-trial-zip:
+    name: app trial zip, rehearsal and walkthrough (macOS arm64)
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build the app (--features trial, macOS 15.0 or later)
+        env:
+          LEOHT_BUILD_ID: ${{ github.sha }}
+          MACOSX_DEPLOYMENT_TARGET: "15.0"
+        run: cargo build --release -p leoht-ui --features trial
+
+      - name: Package the app trial zip (HEIC, arm64, minimum system, signature, smoke)
+        run: cargo xtask package-ui-trial --out target/ui-trial
+
+      - name: Cold-start rehearsal
+        run: |
+          trial/app/rehearse.sh target/ui-trial/leoht-trial-macos-arm64.zip --report target/ui-trial/rehearsal.md
+          cat target/ui-trial/rehearsal.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Walkthrough capture for the usability review
+        run: cargo xtask walkthrough --out target/walkthrough
+
+      # Artifacts only: visible to people with access to this repository for 14 days.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: leoht-app-trial-macos-arm64
+          path: |
+            target/ui-trial/leoht-trial-macos-arm64.zip
+            target/ui-trial/rehearsal.md
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: walkthrough
+          path: target/walkthrough
           retention-days: 14
           if-no-files-found: error
