@@ -88,8 +88,8 @@ impl LeohtApp {
         }
     }
 
-    /// The folder heading, the size slider and the grid.
-    pub(super) fn draw_grid(&mut self, ui: &mut egui::Ui, name: &str, photos: usize) {
+    /// The folder heading and the photo size slider.
+    fn draw_header(&mut self, ui: &mut egui::Ui, name: &str, photos: usize) {
         let mut size = self.prefs.tile_size;
         ui.horizontal(|ui| {
             ui.heading(name);
@@ -107,6 +107,11 @@ impl LeohtApp {
             self.remember();
         }
         ui.add_space(4.0);
+    }
+
+    /// The folder heading, the size slider and the grid.
+    pub(super) fn draw_grid(&mut self, ui: &mut egui::Ui, name: &str, photos: usize) {
+        self.draw_header(ui, name, photos);
         let Some(session) = &mut self.session else {
             return;
         };
@@ -140,13 +145,18 @@ impl LeohtApp {
         let generation = folder_photos.generation();
         // Decode the thumbnails that are ready but not on the GPU at this size yet.
         let loader = self.loader.get_or_insert_with(|| Loader::start(ui.ctx()));
+        let mut pending = false;
         for index in out
             .visible
             .items
             .clone()
             .chain(out.visible.prefetch.clone())
         {
-            let Tile::Ready { file, edge: made } = folder_photos.tile(index) else {
+            let tile = folder_photos.tile(index);
+            if out.visible.items.contains(&index) && tile == Tile::Loading {
+                pending = true;
+            }
+            let Tile::Ready { file, edge: made } = tile else {
                 continue;
             };
             let Some(path) = folder_photos.entry(index).map(|e| e.path.clone()) else {
@@ -156,7 +166,9 @@ impl LeohtApp {
             if !on_gpu && !loader.is_waiting(&path) {
                 loader.request(&path, &file, made, generation);
             }
+            pending |= !on_gpu && out.visible.items.contains(&index);
         }
+        self.grid_pending = pending;
         let commands = session
             .photos_mut()
             .map(|p| p.thumbnails_for(out.visible.items, out.visible.prefetch, edge))

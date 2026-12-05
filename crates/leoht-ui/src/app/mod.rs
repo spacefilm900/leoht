@@ -57,6 +57,7 @@ pub struct LeohtApp {
     grid_scroll: f32,
     grid_layout: Option<GridLayout>,
     reveal: Option<usize>,
+    grid_pending: bool,
 }
 
 impl std::fmt::Debug for LeohtApp {
@@ -167,6 +168,26 @@ impl LeohtApp {
     #[must_use]
     pub const fn grid_selected(&self) -> Option<usize> {
         self.grid_selected
+    }
+
+    /// True once the screen has nothing left to fill in: the folder list is there and every
+    /// tile on screen shows its picture or its reason (used by the walkthrough and the smoke
+    /// run to know when to take the picture).
+    #[must_use]
+    pub fn is_settled(&self) -> bool {
+        let Some(session) = &self.session else {
+            return true;
+        };
+        match session.view() {
+            View::Loading => false,
+            View::Folder { .. } => {
+                session
+                    .photos()
+                    .is_some_and(|p| p.generation() == self.grid_generation)
+                    && !self.grid_pending
+            }
+            _ => true,
+        }
     }
 
     /// Thumbnails on the GPU now, and their bytes.
