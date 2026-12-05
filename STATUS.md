@@ -21,6 +21,19 @@ G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes
 
 **Slice A and Gt-BRW-1 (2026-12-05, Keith's t87u: "do all merges and actions 3 and 4"):** the app shell, the photo grid and the trial package are built (Slice A PRs 7 to 9), the first usability review is done and its majors fixed (PR 10; [`docs/process/usability/`](docs/process/usability/)), and the trial checklist is written ([`docs/process/trials/gt-brw-1-checklist.md`](docs/process/trials/gt-brw-1-checklist.md)). The trial zip is built and rehearsed on a macOS 15 CI runner; it is for Keith only (unsigned, ad-hoc), and signing is needed before anyone else tries it.
 
+Merged on 2026-12-05, each after CodeRabbit's review was addressed and CI OK was green:
+* #21 to #25 (sub-phase 2.1)
+* #30 app shell (afd888c)
+* #31 grid (2463473)
+* #32 trial package (cb30cbf)
+* #33 usability fixes (3177960)
+* #34 these trial docs
+
+The usability review is a **builder pass only**, so its hand-off verdict is **pending an independent code-free review**: no independent reviewer was available. Keith asked for his build to be published anyway. It is published as the pre-release [`trial-gt-brw-1`](https://github.com/spacefilm900/leoht/releases/tag/trial-gt-brw-1), built from main by the `ui-trial-zip` job. The Gt-BRW-1 trial issue carries his steps and asks him to accept the builder pass or wait. Open:
+* the independent review, including U5's recovery paths
+* Keith's verdict
+* the noisy advisory Volume job on CI
+
 ## Phases
 | Phase | Scope (from LEOHT_PLAN.md) | State |
 |-------|----------------------------|-------|

@@ -49,7 +49,16 @@ Gates ahead: Gt-BRW-1 to -3, Gx-ux, Gn.
 Keith handed over a long run with one line, "do all merges and actions 3 and 4 -- no need to check back for a while": merge the 2.1 stack (#21 to #25) through the review-then-merge loop, build Slice A (PRs 7 to 11), run the usability review and prepare the Gt-BRW-1 trial for him alone.
 * **The app shell, grid and trial package** were built test-first against a headless egui harness (`egui_kittest`) that drives the real backend on the generated samples; the same harness, with a software GPU, captures the usability walkthrough (13 steps, light and dark, 1x and 2x) on a macOS CI runner, so the review looks at real Mac renders, not mock-ups.
 * **The trial zip is built and rehearsed by CI** (`ui-trial-zip` job): arm64 only, minimum macOS 15.0, ad-hoc signature that survives unzipping, the README's exact `xattr` line, a `--smoke` first launch, the samples byte-for-byte unchanged and nothing written outside the trial folder.
-* **The first usability review** (a builder pass, published as such) found 10 issues: 2 major (the shortcut sheet offered keys for features not built yet; a leftover folder from the first trial would break the first-launch line), 5 minor, 3 polish. The majors and most minors were fixed before hand-off. An independent, code-free review is still owed; no independent reviewer was available in the run.
+* **The first usability review** (a builder pass, published as such) found 10 issues: 2 major (the shortcut sheet offered keys for features not built yet; a leftover folder from the first trial would break the first-launch line), 5 minor, 3 polish. The majors and most minors were fixed before hand-off. An independent, code-free review is still owed; no independent reviewer was available in the run. CodeRabbit (on #33) pointed out that the process does not let a builder pass alone clear a hand-off. The verdict was changed to *pending*, and Keith decides on the trial issue whether to try his own build on the builder pass.
+* **The review loop earned its keep on the trial package (#32).** CodeRabbit's 17 findings and its follow-ups changed the read-only check:
+  * one first record per folder, where before one shared record could be replaced;
+  * the first writer wins across app instances;
+  * a damaged record is an error, not "never opened";
+  * times before 1970 are kept;
+  * a folder that overlaps Leoht's own working folder is refused before anything is written, links included.
+
+  The rehearsal changed too: it now runs the README's own line and cannot pass without a quarantine mark. CodeRabbit is rate-limited to roughly two reviews an hour, which set the pace of the merges more than CI did.
+* **Merging stacked PRs after a squash** brought back a renamed file once, and a conflict-free auto-merge duplicated a block in the strings table once. The cure was the same both times: after each merge of main, check that the branch's tree is identical to before, and restore any file that is not.
 * **One process slip:** merging a stacked PR with `--delete-branch` closed the PR stacked on it (#22). It was reopened and retargeted; the rule now is to retarget the next PR before deleting a merged branch.
 
 ## What worked
