@@ -10,9 +10,16 @@ use leoht_ui_model::prefs::Preferences;
 use leoht_ui_model::strings::{scan_done_status, scan_running_status};
 use leoht_ui_model::{Action, ErrorKind, Scope, Str};
 
+mod grid;
+
+use leoht_ui_model::grid::GridLayout;
+
+use crate::grid_panel::Texture;
 use crate::link::Link;
+use crate::loader::Loader;
+use crate::lru::ByteLru;
 use crate::places::Places;
-use crate::session::{Scan, Session};
+use crate::session::{Scan, Session, View};
 use crate::tree_panel::TreeInput;
 use crate::{central, input, menu, shortcuts, system, tree_panel};
 
@@ -27,18 +34,23 @@ pub struct StartOptions {
     pub fresh: bool,
 }
 
-/// Whether a row of the folder list held the keyboard focus when the last frame was drawn.
+/// Whether a row of the folder list or a tile of the grid held the keyboard focus when the
+/// last frame was drawn.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum FocusWas {
-    /// No row of the folder list (another control, or nothing).
+    /// Neither (another control, or nothing).
     #[default]
-    NotInFolderList,
-    /// A row of the folder list.
-    InFolderList,
+    NotInOurLists,
+    /// A folder row or a grid tile.
+    InOurLists,
 }
 
 /// The application state.
-#[derive(Debug, Default)]
+#[derive(Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches: a window open, a scroll asked for, a dialog asked for, the focus"
+)]
 pub struct LeohtApp {
     places: Option<Places>,
     prefs: Preferences,
@@ -47,12 +59,29 @@ pub struct LeohtApp {
     session: Option<Session>,
     /// Writes the preferences in the order they changed, off the drawing thread.
     saver: Option<system::PrefsSaver>,
-    /// Where the keyboard focus was last frame, as far as the folder list is concerned.
+    /// Where the keyboard focus was last frame, as far as the folder list and grid are concerned.
     focus_was: FocusWas,
     show_shortcuts: bool,
     scroll_tree: bool,
     choose_folder: bool,
     start_with: Option<PathBuf>,
+    grid_focused: bool,
+    loader: Option<Loader>,
+    textures: ByteLru<String, Texture>,
+    grid_generation: u64,
+    grid_selected: Option<usize>,
+    grid_scroll: f32,
+    grid_layout: Option<GridLayout>,
+    reveal: Option<usize>,
+    grid_pending: bool,
+}
+
+impl std::fmt::Debug for LeohtApp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LeohtApp")
+            .field("session", &self.session)
+            .finish_non_exhaustive()
+    }
 }
 
 impl LeohtApp {
@@ -145,7 +174,7 @@ impl LeohtApp {
             | Action::PreviousFolder
             | Action::NextFolder => tree,
             Action::CloseViewer => self.show_shortcuts,
-            _ => false,
+            other => self.can_in_grid(other),
         }
     }
 
@@ -153,16 +182,65 @@ impl LeohtApp {
         self.places.as_ref()?.samples_dir.as_deref()
     }
 
-    /// Which part of the window has the keyboard: the folder list, unless another control
-    /// (the sort menu, a button) holds the focus, which then gets its own keys.
+    /// Which of Leoht's own areas has the keyboard: the grid or the folder list.
+    fn area(&self) -> Scope {
+        if self.session.as_ref().and_then(Session::tree).is_none() {
+            Scope::Everywhere
+        } else if self.grid_focused {
+            Scope::Grid
+        } else {
+            Scope::Folders
+        }
+    }
+
+    /// Which keys this frame's presses mean: the area's, unless another control (the sort
+    /// menu, a button) holds the focus, which then gets its own keys.
     fn focus(&self, ctx: &egui::Context) -> Scope {
         let other_control = ctx.memory(egui::Memory::focused).is_some()
-            && self.focus_was == FocusWas::NotInFolderList;
-        if self.session.as_ref().and_then(Session::tree).is_some() && !other_control {
-            Scope::Folders
-        } else {
+            && self.focus_was == FocusWas::NotInOurLists;
+        if other_control {
             Scope::Everywhere
+        } else {
+            self.area()
         }
+    }
+
+    /// Which part of the window has the keyboard, for tests and the walkthrough.
+    #[must_use]
+    pub fn focused(&self) -> Scope {
+        self.area()
+    }
+
+    /// The selected photo in the grid.
+    #[must_use]
+    pub const fn grid_selected(&self) -> Option<usize> {
+        self.grid_selected
+    }
+
+    /// True once the screen has nothing left to fill in: the folder list is there and every
+    /// tile on screen shows its picture or its reason (used by the walkthrough and the smoke
+    /// run to know when to take the picture).
+    #[must_use]
+    pub fn is_settled(&self) -> bool {
+        let Some(session) = &self.session else {
+            return true;
+        };
+        match session.view() {
+            View::Loading => false,
+            View::Folder { .. } => {
+                session
+                    .photos()
+                    .is_some_and(|p| p.generation() == self.grid_generation)
+                    && !self.grid_pending
+            }
+            _ => true,
+        }
+    }
+
+    /// Thumbnails on the GPU now, and their bytes.
+    #[must_use]
+    pub fn textures_held(&self) -> (usize, usize) {
+        (self.textures.len(), self.textures.bytes())
     }
 
     /// Takes in the backend's news.
@@ -201,13 +279,17 @@ impl LeohtApp {
             Action::ShowShortcuts => self.show_shortcuts = !self.show_shortcuts,
             Action::CloseViewer => self.show_shortcuts = false,
             Action::TryAgain => self.try_again(ctx),
-            other => {
+            Action::ExpandFolder
+            | Action::CollapseFolder
+            | Action::PreviousFolder
+            | Action::NextFolder => {
                 if let (Some(link), Some(session)) = (&self.link, &mut self.session) {
-                    link.send(session.handle(other));
+                    link.send(session.handle(action));
                     self.scroll_tree = true;
                     self.remember();
                 }
             }
+            other => self.grid_action(other),
         }
     }
 
@@ -237,10 +319,13 @@ impl LeohtApp {
         };
         for item in input {
             match item {
-                TreeInput::Select(path) => link.send(session.select(&path)),
+                TreeInput::Select(path) => {
+                    link.send(session.select(&path));
+                    self.grid_focused = false;
+                }
                 TreeInput::Toggle(path) => link.send(session.toggle(&path)),
                 TreeInput::Sort(sort) => {
-                    session.set_sort(sort);
+                    link.send(session.set_sort(sort));
                     self.prefs.sort = sort;
                 }
                 TreeInput::Menu(path, Action::RevealInFinder) => {
@@ -287,6 +372,7 @@ impl LeohtApp {
         }
         self.pump();
         let mut actions = input::actions_this_frame(&ctx, self.focus(&ctx));
+        let used_keys = !actions.is_empty();
         egui::Panel::top("menu").show(ui, |ui| {
             actions.extend(menu::bar(ui, |a| self.can(a), |_, _| {}));
         });
@@ -299,8 +385,9 @@ impl LeohtApp {
                     .resizable(true)
                     .default_size(240.0)
                     .show(ui, |ui| {
+                        let focused = !self.grid_focused;
                         let drawn =
-                            tree_panel::draw(ui, tree, session.sort(), true, self.scroll_tree);
+                            tree_panel::draw(ui, tree, session.sort(), focused, self.scroll_tree);
                         tree_input = drawn.input;
                         tree_focus = drawn.has_focus;
                     });
@@ -308,9 +395,9 @@ impl LeohtApp {
         }
         self.scroll_tree = false;
         self.focus_was = if tree_focus {
-            FocusWas::InFolderList
+            FocusWas::InOurLists
         } else {
-            FocusWas::NotInFolderList
+            FocusWas::NotInOurLists
         };
         let mut dismiss = false;
         egui::CentralPanel::default().show(ui, |ui| {
@@ -321,9 +408,14 @@ impl LeohtApp {
                 });
                 ui.separator();
             }
-            let pressed = match &self.session {
+            let view = self.session.as_ref().map(Session::view);
+            let pressed = match view {
                 None => central::empty(ui, EmptyState::FIRST_SCREEN, |a| self.can(a)),
-                Some(session) => central::view(ui, &session.view(), |a| self.can(a)),
+                Some(View::Folder { name, photos }) => {
+                    self.draw_grid(ui, &name, photos);
+                    None
+                }
+                Some(other) => central::view(ui, &other, |a| self.can(a)),
             };
             actions.extend(pressed);
         });
@@ -336,6 +428,9 @@ impl LeohtApp {
         self.take_tree_input(tree_input);
         for action in actions {
             self.act(&ctx, action);
+        }
+        if used_keys {
+            input::drop_widget_focus(&ctx);
         }
         if std::mem::take(&mut self.choose_folder) {
             let start = self.session.as_ref().map(|s| PathBuf::from(s.root()));

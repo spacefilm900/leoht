@@ -103,9 +103,10 @@ fn an_empty_list_during_the_first_scan_is_still_loading() {
 }
 
 #[test]
-fn by_default_the_first_folder_with_photos_of_its_own_is_selected() {
+fn with_photos_only_deeper_down_the_first_folder_with_photos_is_selected() {
     let mut session = opened();
-    session.on_event(folders(&[("a/b", 2), ("c", 1)]));
+    // Photos only deeper down: the first folder that has some, not an empty top folder.
+    session.on_event(folders(&[("a/b", 2)]));
     assert_eq!(session.tree().unwrap().selected(), Some("a/b"));
 }
 

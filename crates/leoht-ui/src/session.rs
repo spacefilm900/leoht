@@ -8,6 +8,8 @@ use leoht_backend::{Command, Event};
 #[path = "session_state.rs"]
 mod state;
 use leoht_ui_model::tree::diff;
+
+use crate::photos::FolderPhotos;
 use leoht_ui_model::{Action, ErrorKind, FolderTree, Sort, Str, TreeEffect, TreeView};
 use state::{Failure, first_with_photos, opening_of};
 pub use state::{Scan, View};
@@ -32,6 +34,7 @@ pub struct Session {
     count: Option<usize>,
     notice: Option<Str>,
     error: Option<Failure>,
+    photos: Option<FolderPhotos>,
 }
 
 impl Session {
@@ -63,6 +66,7 @@ impl Session {
             count: None,
             notice: None,
             error: None,
+            photos: None,
         };
         let command = Command::Open {
             root: root.to_owned(),
@@ -131,6 +135,17 @@ impl Session {
     #[must_use]
     pub const fn count(&self) -> Option<usize> {
         self.count
+    }
+
+    /// The selected folder's photos, once their count is known.
+    #[must_use]
+    pub const fn photos(&self) -> Option<&FolderPhotos> {
+        self.photos.as_ref()
+    }
+
+    /// The selected folder's photos, to ask for thumbnails or forget dropped ones.
+    pub const fn photos_mut(&mut self) -> Option<&mut FolderPhotos> {
+        self.photos.as_mut()
     }
 
     /// Something to tell the user about a change they did not make (a folder disappeared).
@@ -208,10 +223,40 @@ impl Session {
                 folder,
                 generation,
                 count,
+            } => self.take_count(&folder, generation, count),
+            Event::Rows {
+                folder,
+                generation,
+                start,
+                photos,
             } => {
-                let current = self.tree.as_ref().and_then(TreeView::selected);
-                if generation == self.generation && current == Some(folder.as_str()) {
-                    self.count = Some(count);
+                if let Some(mine) = self
+                    .photos
+                    .as_mut()
+                    .filter(|p| p.is_for(&folder, generation))
+                {
+                    mine.take_rows(start, photos);
+                }
+                Vec::new()
+            }
+            Event::ThumbnailReady {
+                path,
+                edge,
+                generation,
+                file,
+            } => {
+                if let Some(mine) = self.current_photos(generation) {
+                    mine.take_ready(&path, edge, &file);
+                }
+                Vec::new()
+            }
+            Event::ThumbnailPlaceholder {
+                path,
+                generation,
+                kind,
+            } => {
+                if let Some(mine) = self.current_photos(generation) {
+                    mine.take_placeholder(&path, kind);
                 }
                 Vec::new()
             }
@@ -225,10 +270,38 @@ impl Session {
                 }
                 Vec::new()
             }
-            Event::Rows { .. }
-            | Event::ThumbnailReady { .. }
-            | Event::ThumbnailPlaceholder { .. } => Vec::new(),
         }
+    }
+
+    fn current_photos(&mut self, generation: u64) -> Option<&mut FolderPhotos> {
+        self.photos
+            .as_mut()
+            .filter(|p| p.generation() == generation)
+    }
+
+    /// The selected folder's count: start (or refresh) its photos and ask for all their rows
+    /// (one page for the thin slice; paging follows with the scalable engine).
+    fn take_count(&mut self, folder: &str, generation: u64, count: usize) -> Vec<Command> {
+        let current = self.tree.as_ref().and_then(TreeView::selected);
+        if generation != self.generation || current != Some(folder) {
+            return Vec::new();
+        }
+        self.count = Some(count);
+        let same = self
+            .photos
+            .as_ref()
+            .is_some_and(|p| p.is_for(folder, generation) && p.len() == count);
+        if same {
+            return Vec::new();
+        }
+        self.photos = Some(FolderPhotos::new(folder, generation, count));
+        vec![Command::Rows {
+            folder: folder.to_owned(),
+            sort: self.sort,
+            start: 0,
+            len: count,
+            generation,
+        }]
     }
 
     fn take_folders(&mut self, folders: Vec<leoht_ui_model::FolderStat>) -> Vec<Command> {
@@ -259,7 +332,7 @@ impl Session {
             self.wanted = None;
             self.chosen_by_default = false;
         } else if view.selected().is_none()
-            && let Some(first) = first_with_photos(view.tree(), "")
+            && let Some(first) = first_with_photos(view)
         {
             view.select(&first);
             self.chosen_by_default = true;
@@ -299,12 +372,15 @@ impl Session {
         self.after(effect)
     }
 
-    /// Changes the order. The selection stays where it is.
-    pub fn set_sort(&mut self, sort: Sort) {
+    /// Changes the order. The selection stays where it is; its photos are asked for again in
+    /// the new order, as a new generation.
+    pub fn set_sort(&mut self, sort: Sort) -> Vec<Command> {
         self.sort = sort;
-        if let Some(tree) = &mut self.tree {
-            tree.set_sort(sort);
-        }
+        let Some(tree) = &mut self.tree else {
+            return Vec::new();
+        };
+        tree.set_sort(sort);
+        self.selection_changed()
     }
 
     /// The selected folder as a path on disk.
@@ -344,6 +420,7 @@ impl Session {
     fn selection_changed(&mut self) -> Vec<Command> {
         self.generation += 1;
         self.count = None;
+        self.photos = None;
         // A question about the folder left behind no longer matters.
         self.error = self.error.filter(|f| f.generation.is_none());
         let mut commands = vec![Command::CancelOlderThan {
