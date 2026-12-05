@@ -146,15 +146,18 @@ pub fn draw(
             if response.clicked() {
                 clicked = Some(index);
             }
-            response.context_menu(|ui| {
-                if ui
-                    .button(Action::RevealInFinder.info().label.text())
-                    .clicked()
-                {
-                    show_in_finder = Some(index);
-                    ui.close();
-                }
-            });
+            // Only where revealing works (macOS), as in the menus.
+            if crate::system::has_finder() {
+                response.context_menu(|ui| {
+                    if ui
+                        .button(Action::RevealInFinder.info().label.text())
+                        .clicked()
+                    {
+                        show_in_finder = Some(index);
+                        ui.close();
+                    }
+                });
+            }
         }
         seen = (visible, scroll);
     });

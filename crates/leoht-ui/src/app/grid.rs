@@ -113,13 +113,19 @@ impl LeohtApp {
         ui.add_space(4.0);
     }
 
-    /// What Show in Finder points at: the selected photo when the grid has the keyboard,
-    /// otherwise the selected folder.
+    /// What Show in Finder points at: the selected photo when the grid has the keyboard and
+    /// the selection belongs to the rows on screen (not to rows replaced since, say while an
+    /// error view hides the grid), otherwise the selected folder.
     pub(super) fn reveal_target(&self) -> Option<camino::Utf8PathBuf> {
         let session = self.session.as_ref()?;
         let photo = self
             .grid_selected
-            .filter(|_| self.grid_focused)
+            .filter(|_| {
+                self.grid_focused
+                    && session
+                        .photos()
+                        .is_some_and(|p| p.generation() == self.grid_generation)
+            })
             .and_then(|index| session.photos()?.entry(index))
             .map(|entry| session.on_disk(&entry.path));
         photo.or_else(|| session.selected_on_disk())

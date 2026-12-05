@@ -121,3 +121,28 @@ fn a_folder_holding_the_working_folder_says_why_it_was_not_checked() {
     let text = report(&facts(&data, &trial, Some(baseline)));
     assert!(text.contains(Str::TrialCheckOverlaps.text()), "{text}");
 }
+
+#[test]
+fn a_clean_scan_has_no_damage_line_and_one_photo_is_singular() {
+    let mut f = Facts {
+        data_dir: None,
+        root: None,
+        baseline: None,
+        folder_name: String::new(),
+        scan: Some(Scan::Done {
+            photos: 1,
+            damaged: 0,
+        }),
+        scale: 1.0,
+    };
+    let text = report(&f);
+    assert!(!text.contains(Str::ScanDamagedStatus.text()), "{text}");
+    assert!(text.contains(Str::ScanDoneOneStatus.text()), "{text}");
+    f.scan = Some(Scan::Done {
+        photos: 3,
+        damaged: 2,
+    });
+    assert!(report(&f).contains(Str::ScanDamagedStatus.text()));
+    f.scan = Some(Scan::Running { found: 1 });
+    assert!(report(&f).contains(Str::ScanRunningOneStatus.text()));
+}
