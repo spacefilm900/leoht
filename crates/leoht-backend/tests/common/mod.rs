@@ -47,6 +47,7 @@ pub fn session(fill: impl FnOnce(&Utf8PathBuf)) -> Session {
     s.backend.send(Command::Open {
         root: root.to_string(),
         cache_dir: Some(cache_dir.to_string()),
+        opening: 1,
     });
     s.settle();
     s
@@ -80,7 +81,7 @@ impl Session {
 
     pub fn folders(&mut self) -> Vec<(String, u64)> {
         let last = self.seen.iter().rev().find_map(|e| match e {
-            Event::Folders { folders } => Some(folders.clone()),
+            Event::Folders { folders, .. } => Some(folders.clone()),
             _ => None,
         });
         last.unwrap_or_default()

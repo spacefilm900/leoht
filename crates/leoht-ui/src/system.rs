@@ -2,6 +2,8 @@
 //! preferences. Each runs off the drawing thread or is a dialog the user is waiting on.
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Sender, channel};
+use std::thread::JoinHandle;
 
 use leoht_ui_model::Str;
 
@@ -41,23 +43,70 @@ pub const fn has_finder() -> bool {
 pub fn show_in_finder(path: &Path) {
     if has_finder() {
         // Nothing useful to tell the user if Finder does not come up; it is their own app.
-        let _ = std::process::Command::new("open")
+        // `open -R` returns at once; a small thread waits for it so no finished child is left
+        // behind (on Unix it would linger until Leoht quits).
+        if let Ok(mut child) = std::process::Command::new("open")
             .arg("-R")
             .arg(path)
-            .spawn();
+            .spawn()
+        {
+            let waited = std::thread::Builder::new()
+                .name("leoht-finder".to_owned())
+                .spawn(move || {
+                    let _ = child.wait();
+                });
+            drop(waited);
+        }
     }
 }
 
-/// Writes `text` to `file` in the background, through a temporary file and a rename so a
-/// crash never leaves half a file. Failures are ignored: preferences are a convenience, and
-/// reading a missing or damaged file gives the defaults (`Preferences::from_json`).
-pub fn save_in_background(file: PathBuf, text: String) -> Option<std::thread::JoinHandle<()>> {
-    std::thread::Builder::new()
-        .name("leoht-prefs".to_owned())
-        .spawn(move || {
-            let _ = write_atomically(&file, &text);
+/// Saves the preferences off the drawing thread, one write after another in the order asked,
+/// so an older snapshot can never land after a newer one. Dropping it finishes the writes.
+#[derive(Debug)]
+pub struct PrefsSaver {
+    sender: Option<Sender<(PathBuf, String)>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl PrefsSaver {
+    /// Starts the writer thread; `None` if the system will not start one (preferences are a
+    /// convenience, so they are then simply not saved).
+    #[must_use]
+    pub fn start() -> Option<Self> {
+        let (sender, receiver) = channel::<(PathBuf, String)>();
+        let thread = std::thread::Builder::new()
+            .name("leoht-prefs".to_owned())
+            .spawn(move || {
+                while let Ok((mut file, mut text)) = receiver.recv() {
+                    // Only the newest of the snapshots already waiting needs writing.
+                    while let Ok(newer) = receiver.try_recv() {
+                        (file, text) = newer;
+                    }
+                    let _ = write_atomically(&file, &text);
+                }
+            })
+            .ok()?;
+        Some(Self {
+            sender: Some(sender),
+            thread: Some(thread),
         })
-        .ok()
+    }
+
+    /// Asks for `text` to be written to `file` after every earlier request.
+    pub fn save(&self, file: PathBuf, text: String) {
+        if let Some(sender) = &self.sender {
+            let _ = sender.send((file, text));
+        }
+    }
+}
+
+impl Drop for PrefsSaver {
+    fn drop(&mut self) {
+        drop(self.sender.take());
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
 }
 
 /// Writes `text` to `file` through a temporary file beside it and a rename.
@@ -91,5 +140,17 @@ mod tests {
             .collect();
         assert_eq!(names, vec![std::ffi::OsString::from("preferences.json")]);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn saves_land_in_the_order_asked_so_the_newest_wins() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("preferences.json");
+        let saver = PrefsSaver::start().unwrap();
+        for i in 0..200 {
+            saver.save(file.clone(), format!("{{\"n\":{i}}}"));
+        }
+        drop(saver); // finishes the writes
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{\"n\":199}");
     }
 }

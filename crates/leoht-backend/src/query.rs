@@ -63,10 +63,12 @@ fn reload(attached: &mut Attached, emit: &Emitter) {
             attached.source = CatalogSource::new(photos);
             replay(&mut attached.source, &mut attached.learned);
             emit.emit(Event::Folders {
+                opening: attached.epoch,
                 folders: attached.source.folder_stats(),
             });
         }
         Err(e) => emit.emit(Event::Failed {
+            opening: attached.epoch,
             generation: None,
             kind: ErrorKind::WorkspaceUnavailable,
             detail: e.to_string(),
@@ -101,6 +103,7 @@ pub fn run(messages: &Receiver<QueryMsg>, emit: &Emitter) {
                 Err(e) => {
                     attached = None;
                     emit.emit(Event::Failed {
+                        opening: epoch,
                         generation: None,
                         kind: ErrorKind::WorkspaceUnavailable,
                         detail: e.to_string(),
@@ -127,8 +130,9 @@ pub fn run(messages: &Receiver<QueryMsg>, emit: &Emitter) {
     }
 }
 
-fn failed(error: SourceError, generation: u64, emit: &Emitter) {
+fn failed(error: SourceError, opening: u64, generation: u64, emit: &Emitter) {
     emit.emit(Event::Failed {
+        opening,
         generation: Some(generation),
         kind: error.kind,
         detail: error.detail,
@@ -138,7 +142,9 @@ fn failed(error: SourceError, generation: u64, emit: &Emitter) {
 /// Answers one question. Commands meant for the writer are ignored here.
 fn answer(attached: Option<&Attached>, command: Command, emit: &Emitter) {
     let Some(a) = attached else {
+        // No folder is open, so no opening owns this; the generation marks it as an answer.
         emit.emit(Event::Failed {
+            opening: 0,
             generation: command.generation(),
             kind: ErrorKind::Unexpected,
             detail: "no_library_open".to_owned(),
@@ -152,7 +158,7 @@ fn answer(attached: Option<&Attached>, command: Command, emit: &Emitter) {
                 generation,
                 count,
             }),
-            Err(e) => failed(e, generation, emit),
+            Err(e) => failed(e, a.epoch, generation, emit),
         },
         Command::Rows {
             folder,
@@ -167,7 +173,7 @@ fn answer(attached: Option<&Attached>, command: Command, emit: &Emitter) {
                 start,
                 photos,
             }),
-            Err(e) => failed(e, generation, emit),
+            Err(e) => failed(e, a.epoch, generation, emit),
         },
         Command::Thumbnails {
             paths,

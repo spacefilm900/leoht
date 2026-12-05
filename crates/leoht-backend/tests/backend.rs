@@ -79,6 +79,7 @@ fn opening_a_folder_that_is_not_there_says_so_in_plain_terms() {
     backend.send(Command::Open {
         root: missing.to_string(),
         cache_dir: None,
+        opening: 1,
     });
     let event = events.recv_timeout(WAIT).unwrap();
     assert!(
@@ -143,6 +144,7 @@ fn sending_never_waits_for_a_scan() {
     backend.send(Command::Open {
         root: utf8(&lib).to_string(),
         cache_dir: Some(utf8(&cache).to_string()),
+        opening: 1,
     });
     // Sending happens on another thread, which reports when it is done; the timeout is only a
     // guard against a deadlock, not a speed measurement.
@@ -173,6 +175,7 @@ fn dropping_the_backend_stops_its_threads_even_in_the_middle_of_a_scan() {
     backend.send(Command::Open {
         root: utf8(&lib).to_string(),
         cache_dir: Some(utf8(&cache).to_string()),
+        opening: 1,
     });
     drop(backend); // must return
 }
@@ -195,5 +198,41 @@ fn the_wake_up_function_is_called_for_events() {
     while woken.load(std::sync::atomic::Ordering::SeqCst) == 0 {
         assert!(std::time::Instant::now() < deadline, "wake-up never called");
         std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+}
+
+#[test]
+fn news_about_a_folder_carries_the_opening_it_belongs_to() {
+    let (first, second) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let cache = tempfile::tempdir().unwrap();
+    generate_library(&utf8(&first), &LibrarySpec::volume(40)).unwrap();
+    generate_library(
+        &utf8(&second).join("only-in-second"),
+        &LibrarySpec::volume(5),
+    )
+    .unwrap();
+    let (backend, events) = Backend::start(Arc::new(|| {}));
+    for (opening, dir) in [(1, &first), (2, &second)] {
+        backend.send(Command::Open {
+            root: utf8(dir).to_string(),
+            cache_dir: Some(utf8(&cache).join(opening.to_string()).to_string()),
+            opening,
+        });
+    }
+    let mut seen_second = false;
+    loop {
+        let event = events.recv_timeout(WAIT).expect("an event in time");
+        match event {
+            Event::Folders { opening, folders } if !folders.is_empty() => {
+                let second_only = folders.iter().all(|f| f.path.starts_with("only-in-second"));
+                assert_eq!(opening == 2, second_only, "{opening}: {folders:?}");
+                seen_second |= opening == 2;
+            }
+            Event::ScanFinished { opening: 2, .. } if seen_second => break,
+            Event::Opened { opening, .. } | Event::Scanning { opening, .. } => {
+                assert!(opening == 1 || opening == 2);
+            }
+            _ => {}
+        }
     }
 }

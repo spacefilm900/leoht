@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{build, fixture, folder_view, harness, step_until};
+use common::{build, fixture, folder_view, harness, selected, step_until};
 use egui_kittest::kittest::Queryable;
 use leoht_ui::session::View;
 use leoht_ui::{LeohtApp, StartOptions};
@@ -98,7 +98,8 @@ fn a_missing_folder_says_what_happened_and_offers_a_way_on() {
     let app = LeohtApp::new(
         StartOptions {
             places: Some(fixture.places.clone()),
-            folder: Some("/no/such/folder/anywhere".into()),
+            // Inside the test's own folder, never created: missing on every machine.
+            folder: Some(fixture.dir.path().join("never-made")),
             fresh: true,
         },
         Preferences::default(),
@@ -111,5 +112,30 @@ fn a_missing_folder_says_what_happened_and_offers_a_way_on() {
         unreachable!()
     };
     let _ = harness.get_by_label(kind.info().title.text());
-    let _ = harness.get_by_label(kind.info().action.info().label.text());
+    // The way on is the folder dialog, which only the Mac has; elsewhere the button is left out
+    // rather than shown dead.
+    let way_on = kind.info().action.info().label.text();
+    assert_eq!(
+        harness.query_by_label(way_on).is_some(),
+        cfg!(target_os = "macos")
+    );
+}
+
+#[test]
+fn the_arrow_keys_belong_to_another_control_while_it_has_the_focus() {
+    let fixture = fixture(true);
+    let mut harness = harness(&fixture.places);
+    harness.run();
+    harness.get_by_label(Str::OpenSamplesLabel.text()).click();
+    step_until(&mut harness, |app| {
+        app.session()
+            .and_then(|s| s.tree())
+            .is_some_and(|t| t.rows().len() > 1)
+    });
+    let before = selected(&harness);
+    harness.get_by_label(Str::SortReverse.text()).focus();
+    harness.run_steps(2);
+    harness.key_press(eframe::egui::Key::ArrowDown);
+    harness.run_steps(2);
+    assert_eq!(selected(&harness), before);
 }
