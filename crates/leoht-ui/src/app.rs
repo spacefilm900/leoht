@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui;
 use leoht_ui_model::empty_states::EmptyState;
 use leoht_ui_model::prefs::Preferences;
+use leoht_ui_model::strings::{scan_done_status, scan_running_status};
 use leoht_ui_model::{Action, ErrorKind, Scope, Str};
 
 use crate::link::Link;
@@ -26,6 +27,16 @@ pub struct StartOptions {
     pub fresh: bool,
 }
 
+/// Whether a row of the folder list held the keyboard focus when the last frame was drawn.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum FocusWas {
+    /// No row of the folder list (another control, or nothing).
+    #[default]
+    NotInFolderList,
+    /// A row of the folder list.
+    InFolderList,
+}
+
 /// The application state.
 #[derive(Debug, Default)]
 pub struct LeohtApp {
@@ -34,6 +45,10 @@ pub struct LeohtApp {
     saved: Option<String>,
     link: Option<Link>,
     session: Option<Session>,
+    /// Writes the preferences in the order they changed, off the drawing thread.
+    saver: Option<system::PrefsSaver>,
+    /// Where the keyboard focus was last frame, as far as the folder list is concerned.
+    focus_was: FocusWas,
     show_shortcuts: bool,
     scroll_tree: bool,
     choose_folder: bool,
@@ -70,22 +85,41 @@ impl LeohtApp {
         &self.prefs
     }
 
-    /// Opens `folder`: a new session (and the backend, the first time).
+    /// Opens `folder`: a new session (and the backend, the first time). A folder or working
+    /// folder whose path is not UTF-8 is never passed on altered: it gets the error screen.
     pub fn open(&mut self, ctx: &egui::Context, folder: &Path) {
+        // Larger than every opening and generation so far, so nothing meant for the folder
+        // left behind can match the new one.
+        let opening = self.session.as_ref().map_or(1, |s| s.generation() + 1);
+        let cache = self.places.as_ref().and_then(|p| p.cache_dir.as_deref());
+        let (Some(root), Some(cache)) = (
+            folder.to_str(),
+            cache.map_or(Some(None), |c| c.to_str().map(Some)),
+        ) else {
+            let kind = if folder.to_str().is_none() {
+                ErrorKind::FolderNotReadable
+            } else {
+                ErrorKind::WorkspaceUnavailable
+            };
+            self.session = Some(Session::not_opened(kind, opening));
+            return;
+        };
         let link = self.link.get_or_insert_with(|| Link::start(ctx));
-        let root = folder.to_string_lossy().into_owned();
-        let remembered = (self.prefs.last_folder.as_deref() == Some(root.as_str()))
+        let remembered = (self.prefs.last_folder.as_deref() == Some(root))
             .then(|| self.prefs.selected_folder.clone())
             .flatten();
-        let cache = self
-            .places
-            .as_ref()
-            .and_then(|p| p.cache_dir.as_ref())
-            .map(|d| d.to_string_lossy().into_owned());
-        let (session, command) = Session::open(&root, cache, self.prefs.sort, remembered);
+        // The folder to come back to is known now, even before the list arrives.
+        self.prefs.selected_folder.clone_from(&remembered);
+        let (session, command) = Session::open(
+            root,
+            cache.map(str::to_owned),
+            self.prefs.sort,
+            remembered,
+            opening,
+        );
         link.send([command]);
         self.session = Some(session);
-        self.prefs.last_folder = Some(root);
+        self.prefs.last_folder = Some(root.to_owned());
         self.remember();
     }
 
@@ -119,9 +153,12 @@ impl LeohtApp {
         self.places.as_ref()?.samples_dir.as_deref()
     }
 
-    /// Which part of the window has the keyboard.
-    fn focus(&self) -> Scope {
-        if self.session.as_ref().and_then(Session::tree).is_some() {
+    /// Which part of the window has the keyboard: the folder list, unless another control
+    /// (the sort menu, a button) holds the focus, which then gets its own keys.
+    fn focus(&self, ctx: &egui::Context) -> Scope {
+        let other_control = ctx.memory(egui::Memory::focused).is_some()
+            && self.focus_was == FocusWas::NotInFolderList;
+        if self.session.as_ref().and_then(Session::tree).is_some() && !other_control {
             Scope::Folders
         } else {
             Scope::Everywhere
@@ -158,7 +195,7 @@ impl LeohtApp {
             Action::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             Action::RevealInFinder => {
                 if let Some(path) = self.session.as_ref().and_then(Session::selected_on_disk) {
-                    system::show_in_finder(&path);
+                    system::show_in_finder(path.as_std_path());
                 }
             }
             Action::ShowShortcuts => self.show_shortcuts = !self.show_shortcuts,
@@ -184,7 +221,9 @@ impl LeohtApp {
                     | ErrorKind::WorkspaceUnavailable
             )
         ) || session.tree().is_none();
-        if reopen {
+        if session.root().is_empty() {
+            self.choose_folder = system::has_folder_dialog();
+        } else if reopen {
             let root = PathBuf::from(session.root());
             self.open(ctx, &root);
         } else if let Some(link) = &self.link {
@@ -207,7 +246,7 @@ impl LeohtApp {
                 TreeInput::Menu(path, Action::RevealInFinder) => {
                     link.send(session.select(&path));
                     if let Some(on_disk) = session.selected_on_disk() {
-                        system::show_in_finder(&on_disk);
+                        system::show_in_finder(on_disk.as_std_path());
                     }
                 }
                 TreeInput::Menu(..) => {}
@@ -218,16 +257,24 @@ impl LeohtApp {
 
     /// Saves the preferences if they changed.
     fn remember(&mut self) {
-        if let Some(session) = &self.session {
-            self.prefs.selected_folder =
-                session.tree().and_then(|t| t.selected()).map(str::to_owned);
+        // While the remembered folder is still to come, it stays the one to come back to.
+        if let Some(session) = self.session.as_ref().filter(|s| !s.root().is_empty()) {
+            self.prefs.selected_folder = session
+                .pending_selection()
+                .or_else(|| session.tree().and_then(|t| t.selected()))
+                .map(str::to_owned);
         }
         let text = self.prefs.to_json();
         if self.saved.as_deref() == Some(text.as_str()) {
             return;
         }
         if let Some(file) = self.places.as_ref().and_then(Places::prefs_file) {
-            let _ = system::save_in_background(file, text.clone());
+            if self.saver.is_none() {
+                self.saver = system::PrefsSaver::start();
+            }
+            if let Some(saver) = &self.saver {
+                saver.save(file, text.clone());
+            }
         }
         self.saved = Some(text);
     }
@@ -239,11 +286,12 @@ impl LeohtApp {
             self.open(&ctx, &folder);
         }
         self.pump();
-        let mut actions = input::actions_this_frame(&ctx, self.focus());
+        let mut actions = input::actions_this_frame(&ctx, self.focus(&ctx));
         egui::Panel::top("menu").show(ui, |ui| {
             actions.extend(menu::bar(ui, |a| self.can(a), |_, _| {}));
         });
         let mut tree_input = Vec::new();
+        let mut tree_focus = false;
         if let Some(session) = &self.session {
             egui::Panel::bottom("status").show(ui, |ui| ui.label(status_line(session.scan())));
             if let (Some(tree), true) = (session.tree(), self.prefs.sidebar_visible) {
@@ -251,12 +299,19 @@ impl LeohtApp {
                     .resizable(true)
                     .default_size(240.0)
                     .show(ui, |ui| {
-                        tree_input =
+                        let drawn =
                             tree_panel::draw(ui, tree, session.sort(), true, self.scroll_tree);
+                        tree_input = drawn.input;
+                        tree_focus = drawn.has_focus;
                     });
             }
         }
         self.scroll_tree = false;
+        self.focus_was = if tree_focus {
+            FocusWas::InFolderList
+        } else {
+            FocusWas::NotInFolderList
+        };
         let mut dismiss = false;
         egui::CentralPanel::default().show(ui, |ui| {
             if let Some(notice) = self.session.as_ref().and_then(Session::notice) {
@@ -295,11 +350,11 @@ impl LeohtApp {
 #[must_use]
 pub fn status_line(scan: Scan) -> String {
     match scan {
-        Scan::Running { found } => Str::ScanRunningStatus.with_count(found as u64),
-        Scan::Done { photos, damaged: 0 } => Str::ScanDoneStatus.with_count(photos),
+        Scan::Running { found } => scan_running_status(found as u64),
+        Scan::Done { photos, damaged: 0 } => scan_done_status(photos),
         Scan::Done { photos, damaged } => format!(
             "{} {}",
-            Str::ScanDoneStatus.with_count(photos),
+            scan_done_status(photos),
             Str::ScanDamagedStatus.with_count(damaged)
         ),
     }

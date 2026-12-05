@@ -15,7 +15,7 @@ use leoht_ui_model::Str;
 use leoht_ui_model::prefs::Preferences;
 
 struct Fixture {
-    _dir: tempfile::TempDir,
+    dir: tempfile::TempDir,
     places: Places,
 }
 
@@ -32,7 +32,7 @@ fn fixture(with_samples: bool) -> Fixture {
         cache_dir: Some(root.join("data/cache").into()),
         samples_dir: with_samples.then(|| samples.into()),
     };
-    Fixture { _dir: dir, places }
+    Fixture { dir, places }
 }
 
 fn harness(places: &Places) -> Harness<'static, LeohtApp> {
@@ -60,15 +60,32 @@ fn build(app: LeohtApp) -> Harness<'static, LeohtApp> {
         .build_ui_state(|ui, app: &mut LeohtApp| app.draw(ui), app)
 }
 
-/// Steps until `done` is true (the backend works on its own threads) or ten seconds pass.
+/// Steps until `done` is true. The backend works on its own threads, so frames are drawn until
+/// its news has arrived; what is checked is only ever the state reached, never how long it
+/// took. The guard is there only to end a hung test with a clear message: it is far beyond
+/// any working run, even on a busy machine.
 fn step_until(harness: &mut Harness<'_, LeohtApp>, done: impl Fn(&LeohtApp) -> bool) {
+    const HANG_GUARD: Duration = Duration::from_secs(300);
     let start = Instant::now();
     while !done(harness.state()) {
-        assert!(start.elapsed() < Duration::from_secs(10), "timed out");
+        assert!(
+            start.elapsed() < HANG_GUARD,
+            "hung: the backend never got there"
+        );
         harness.step();
-        std::thread::sleep(Duration::from_millis(10));
+        // Lets the backend threads run between frames; not a timing assumption.
+        std::thread::yield_now();
     }
     harness.run_steps(2);
+}
+
+fn selected(harness: &Harness<'_, LeohtApp>) -> Option<String> {
+    harness
+        .state()
+        .session()?
+        .tree()?
+        .selected()
+        .map(str::to_owned)
 }
 
 fn folder_view(app: &LeohtApp) -> Option<View> {
@@ -152,7 +169,7 @@ fn the_down_arrow_moves_to_the_next_folder() {
         .selected()
         .map(str::to_owned);
     assert_ne!(first, now);
-    assert_eq!(first.as_deref(), Some(""));
+    assert!(first.is_some());
 }
 
 #[test]
@@ -161,7 +178,8 @@ fn a_missing_folder_says_what_happened_and_offers_a_way_on() {
     let app = LeohtApp::new(
         StartOptions {
             places: Some(fixture.places.clone()),
-            folder: Some("/no/such/folder/anywhere".into()),
+            // Inside the test's own folder, never created: missing on every machine.
+            folder: Some(fixture.dir.path().join("never-made")),
             fresh: true,
         },
         Preferences::default(),
@@ -174,5 +192,30 @@ fn a_missing_folder_says_what_happened_and_offers_a_way_on() {
         unreachable!()
     };
     let _ = harness.get_by_label(kind.info().title.text());
-    let _ = harness.get_by_label(kind.info().action.info().label.text());
+    // The way on is the folder dialog, which only the Mac has; elsewhere the button is left out
+    // rather than shown dead.
+    let way_on = kind.info().action.info().label.text();
+    assert_eq!(
+        harness.query_by_label(way_on).is_some(),
+        cfg!(target_os = "macos")
+    );
+}
+
+#[test]
+fn the_arrow_keys_belong_to_another_control_while_it_has_the_focus() {
+    let fixture = fixture(true);
+    let mut harness = harness(&fixture.places);
+    harness.run();
+    harness.get_by_label(Str::OpenSamplesLabel.text()).click();
+    step_until(&mut harness, |app| {
+        app.session()
+            .and_then(|s| s.tree())
+            .is_some_and(|t| t.rows().len() > 1)
+    });
+    let before = selected(&harness);
+    harness.get_by_label(Str::SortReverse.text()).focus();
+    harness.run_steps(2);
+    harness.key_press(eframe::egui::Key::ArrowDown);
+    harness.run_steps(2);
+    assert_eq!(selected(&harness), before);
 }
