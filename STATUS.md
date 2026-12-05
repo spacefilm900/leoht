@@ -17,7 +17,7 @@ FR-FND-07 baselines. File watching (FR-LIB-02) is merged (PR #8, ADR-0007 accept
 
 G0a is cleared for "Leoht" as a working name (Keith, 2026-11-28). Progress notes: `docs/process/narratives/phase-1-scanner-and-index.md`.
 
-**Follow-ups recorded from review (2026-12-05):** typed paths in the UI model (`Preferences` path fields and the `BrowseSource` folder and photo identities: camino / `RelPath`) are deferred to sub-phase 2.3, when the scalable engine replaces the 2.1 interface (CodeRabbit on PR #22; reasons in the threads there).
+**Follow-ups recorded from review (2026-12-05):** typed paths in the UI model (`Preferences` path fields and the `BrowseSource` folder and photo identities: camino / `RelPath`) are deferred to sub-phase 2.3, when the scalable engine replaces the 2.1 interface (CodeRabbit on PR #22; reasons in the threads there). The same follow-up covers the app's start-up path contract (`Places`, `Clues`, `StartOptions` stay `std::path` at the OS boundary and are checked for UTF-8 once in `LeohtApp::open`, never converted lossily) and the folder paths in `TreeInput` (CodeRabbit on PR #30).
 
 **Slice A and Gt-BRW-1 (2026-12-05, Keith's t87u: "do all merges and actions 3 and 4"):** the app shell, the photo grid and the trial package are built (Slice A PRs 7 to 9), the first usability review is done and its majors fixed (PR 10; [`docs/process/usability/`](docs/process/usability/)), and the trial checklist is written ([`docs/process/trials/gt-brw-1-checklist.md`](docs/process/trials/gt-brw-1-checklist.md)). The trial zip is built and rehearsed on a macOS 15 CI runner; it is for Keith only (unsigned, ad-hoc), and signing is needed before anyone else tries it.
 
