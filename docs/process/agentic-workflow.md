@@ -16,8 +16,8 @@
 
 ## Loop for one task
 1. Master opens a GitHub Issue from the task-dispatch template (scope, files, acceptance tests, out-of-scope).
-2. Worker branches `phase-N/...`, writes tests first where practical, implements, runs `cargo xtask ci`.
-3. Worker opens a PR; CodeRabbit reviews; worker fixes; CI green.
+2. Worker branches `phase-N/...`, follows [`agent-practices/`](agent-practices/) (test-first for production behaviour, root-cause debugging, evidence before a completion claim), implements, and runs `cargo xtask ci`.
+3. Worker opens a PR; CodeRabbit reviews; worker fixes; the GitHub **CI OK** check is green (see [verification-before-completion.md](agent-practices/verification-before-completion.md)).
 4. Master reviews against `review-checklist.md`, merges (squash), updates `STATUS.md`, adds a line to the phase narrative.
 5. Record the prompt/brief used, any iterations and any surprises in the phase narrative's working notes (the plan: "document every decision, prompt pattern, failure, and lesson").
 6. Anything needing a human decision becomes a `human-gate` issue and work that depends on it stops.
