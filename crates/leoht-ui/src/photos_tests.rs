@@ -119,3 +119,30 @@ fn rows_past_the_count_are_ignored() {
     assert_eq!(photos.entry(1).unwrap().name, "IMG_00001.jpg");
     assert_eq!(photos.len(), 2);
 }
+
+#[test]
+fn a_smaller_thumbnail_finishing_late_never_replaces_a_sharper_one() {
+    let mut photos = filled(1);
+    let path = entry(0).path;
+    photos.take_ready(&path, 512, "/c/512.png");
+    photos.take_ready(&path, 256, "/c/256.png");
+    assert_eq!(
+        photos.tile(0),
+        Tile::Ready {
+            file: "/c/512.png".to_owned(),
+            edge: 512
+        }
+    );
+    photos.take_ready(&path, 512, "/c/512-new.png");
+    assert!(matches!(photos.tile(0), Tile::Ready { file, .. } if file == "/c/512-new.png"));
+}
+
+#[test]
+fn refreshed_rows_forget_where_a_replaced_photo_was() {
+    let mut photos = filled(1);
+    let mut other = entry(0);
+    other.path = "f/other.jpg".to_owned();
+    photos.take_rows(0, vec![other]);
+    assert_eq!(photos.index_of(&entry(0).path), None);
+    assert_eq!(photos.index_of("f/other.jpg"), Some(0));
+}

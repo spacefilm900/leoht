@@ -10,7 +10,7 @@ use leoht_ui_model::{Action, Str};
 
 use super::{FocusWas, LeohtApp};
 use crate::grid_panel::{self, GridAsk};
-use crate::loader::{Loader, UPLOADS_PER_FRAME};
+use crate::loader::{Loader, Picture, UPLOADS_PER_FRAME};
 use crate::photos::Tile;
 
 /// How much Larger and Smaller change the photo size, in points.
@@ -56,8 +56,11 @@ impl LeohtApp {
         let step = match action {
             Action::FocusNext | Action::FocusPrevious => {
                 self.grid_focused = !self.grid_focused;
-                if self.grid_focused && self.grid_selected.is_none() {
-                    self.grid_selected = Some(0);
+                if self.grid_focused {
+                    // Coming into the grid: its selection is scrolled into view, so the
+                    // focus can always be seen (FR-FND-05). Leaving keeps the scroll.
+                    let selected = *self.grid_selected.get_or_insert(0);
+                    self.reveal = Some(selected);
                 }
                 return;
             }
@@ -192,7 +195,21 @@ impl LeohtApp {
             ctx.request_repaint();
         }
         for decoded in ready {
-            let Some(image) = decoded.image else { continue };
+            // A picture decoded for a view since left, or for the library opened before this
+            // one, may share a path with one shown now: never shown.
+            if decoded.generation != self.grid_generation {
+                continue;
+            }
+            let image = match decoded.picture {
+                Picture::Ready(image) => image,
+                Picture::Unreadable => {
+                    if let Some(session) = self.session.as_mut() {
+                        session.thumbnail_unreadable(&decoded.path, decoded.generation);
+                    }
+                    continue;
+                }
+                Picture::Skipped => continue,
+            };
             let bytes = image.pixels.len() * 4;
             let texture = ctx.load_texture(&decoded.path, image, egui::TextureOptions::LINEAR);
             let dropped = self

@@ -118,10 +118,21 @@ pub fn draw(
                 selected && ask.focused,
                 selected,
             );
-            let name = photos
+            let mut name = photos
                 .entry(index)
                 .map(|e| e.name.clone())
                 .unwrap_or_default();
+            // A tile with no picture says why on it; why and what to do next are in its
+            // tooltip and in what a screen reader reads (FR-BRW-10, FR-FND-15).
+            let response = match photos.tile(index) {
+                Tile::Placeholder(kind) => {
+                    let info = kind.info();
+                    let details = format!("{} {}", info.explanation.text(), info.next_step.text());
+                    name = [name.as_str(), info.title.text(), details.as_str()].join(" ");
+                    response.on_hover_text(details)
+                }
+                _ => response,
+            };
             response.widget_info(|| WidgetInfo::selected(Role::Button, true, selected, &name));
             let count = photos.len();
             ui.ctx().accesskit_node_builder(response.id, |node| {
