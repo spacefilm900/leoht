@@ -90,6 +90,7 @@ fn only_known_placeholders_appear_and_only_in_counts() {
                 | Str::ScanRunningStatus
                 | Str::ScanDoneStatus
                 | Str::ScanDamagedStatus
+                | Str::TrialCheckChanged
         );
         assert_eq!(has, counting, "{s:?}");
     }

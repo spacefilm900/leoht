@@ -9,6 +9,7 @@ mod app;
 pub mod catalogue;
 mod central;
 pub mod demo;
+pub mod folder_check;
 mod grid_panel;
 pub mod input;
 mod link;

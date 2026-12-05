@@ -10,6 +10,7 @@ use leoht_ui_model::prefs::Preferences;
 use leoht_ui_model::{Action, ErrorKind, Scope, Str};
 
 mod grid;
+mod trial;
 
 use leoht_ui_model::grid::GridLayout;
 
@@ -58,6 +59,7 @@ pub struct LeohtApp {
     grid_layout: Option<GridLayout>,
     reveal: Option<usize>,
     grid_pending: bool,
+    details: trial::Details,
 }
 
 impl std::fmt::Debug for LeohtApp {
@@ -100,6 +102,7 @@ impl LeohtApp {
 
     /// Opens `folder`: a new session (and the backend, the first time).
     pub fn open(&mut self, ctx: &egui::Context, folder: &Path) {
+        self.trial_folder_opened(folder);
         let link = self.link.get_or_insert_with(|| Link::start(ctx));
         let root = folder.to_string_lossy().into_owned();
         let remembered = (self.prefs.last_folder.as_deref() == Some(root.as_str()))
@@ -315,8 +318,13 @@ impl LeohtApp {
         }
         self.pump();
         let mut actions = input::actions_this_frame(&ctx, self.focus());
+        let mut want_details = false;
         egui::Panel::top("menu").show(ui, |ui| {
-            actions.extend(menu::bar(ui, |a| self.can(a), |_, _| {}));
+            actions.extend(menu::bar(
+                ui,
+                |a| self.can(a),
+                |menu, ui| want_details |= trial::menu_items(menu, ui),
+            ));
         });
         let mut tree_input = Vec::new();
         if let Some(session) = &self.session {
@@ -359,6 +367,10 @@ impl LeohtApp {
         if self.show_shortcuts {
             shortcuts::window(&ctx, &mut self.show_shortcuts);
         }
+        if want_details {
+            self.start_details(&ctx);
+        }
+        self.trial_window(&ctx);
         self.take_tree_input(tree_input);
         for action in actions {
             self.act(&ctx, action);

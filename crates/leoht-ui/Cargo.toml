@@ -18,6 +18,8 @@ path = "src/main.rs"
 [dependencies]
 leoht-backend = { path = "../leoht-backend" }
 leoht-ui-model = { path = "../leoht-ui-model" }
+serde.workspace = true # the trial's folder check record
+serde_json.workspace = true
 image.workspace = true # saves the window test's own screenshot as PNG
 # default-features off: no clipboard, no links (webbrowser), no system font loading, no web
 # screen reader. `x11` is needed only so winit builds on Linux CI; Leoht targets macOS first.

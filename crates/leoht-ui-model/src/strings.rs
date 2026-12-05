@@ -102,6 +102,26 @@ strings! {
     ScanDoneStatus, Message, "Finished looking through the folder: {count} photos.";
     ScanDamagedStatus, Message, "{count} of them cannot be shown; their tiles say why.";
 
+    // The trial build only (docs/process/trials/gt-brw.md).
+    TrialDetailsLabel, Label, "Copy trial details";
+    TrialDetailsHelp, Message, "Copy a short report about this trial to paste into the trial issue.";
+    TrialDetailsTitle, Title, "Trial details";
+    TrialDetailsWorking, Message, "Checking your folder…";
+    TrialDetailsCopied, Message, "Copied. Paste them into the trial issue on GitHub.";
+    TrialDetailsNotCopied, Message, "Select the text below and copy it with Command-C.";
+    TrialCheckUnchanged, Message, "unchanged (every file has the same size and date as when Leoht first opened it)";
+    TrialCheckChanged, Message, "{count} files changed since Leoht first opened it";
+    TrialCheckNotYet, Message, "not checked (no folder of your own has been opened yet)";
+    TrialCheckFailed, Message, "could not be checked (the folder could not be read)";
+    TrialLineHeading, Title, "Leoht trial details";
+    TrialLineBuild, Label, "Build";
+    TrialLineMac, Label, "Mac";
+    TrialLineFolder, Label, "Folder";
+    TrialLinePhotos, Label, "Photos";
+    TrialLineFiles, Label, "Files checked";
+    TrialLineCheck, Label, "Your folder";
+    TrialLineScale, Label, "Screen scale";
+
     // Counts.
     CountNoPhotos, Label, "No photos";
     CountOnePhoto, Label, "1 photo";
