@@ -32,6 +32,9 @@ pub enum CheckError {
     NotUtf8(std::path::PathBuf),
     /// The kept record cannot be used.
     Damaged(Damage),
+    /// The folder is, holds or lies inside Leoht's own working folder, so checking it would
+    /// write into it.
+    Overlaps,
 }
 
 /// What is wrong with a kept record.
@@ -77,16 +80,25 @@ impl Comparison {
     }
 }
 
-/// Records every file under `root` (hidden files too; symbolic links are not followed),
-/// leaving out `skip` (Leoht's own working folder, when it lies inside `root`).
+/// True if `root` is, holds or lies inside `data_dir` (Leoht's own working folder).
+#[must_use]
+pub fn overlaps(root: &Utf8Path, data_dir: &Utf8Path) -> bool {
+    let real = |p: &Utf8Path| {
+        p.as_std_path()
+            .canonicalize()
+            .unwrap_or_else(|_| p.as_std_path().to_path_buf())
+    };
+    let (root, data) = (real(root), real(data_dir));
+    data.starts_with(&root) || root.starts_with(&data)
+}
+
+/// Records every file under `root` (hidden files too; symbolic links are not followed).
 ///
 /// # Errors
 /// If `root` or a folder inside it cannot be read, or a name in it is not UTF-8.
-pub fn snapshot(root: &Utf8Path, skip: Option<&Utf8Path>) -> Result<Snapshot, CheckError> {
-    let start = root.as_std_path().canonicalize()?;
-    let skip = skip.and_then(|s| s.as_std_path().canonicalize().ok());
+pub fn snapshot(root: &Utf8Path) -> Result<Snapshot, CheckError> {
     let mut files = BTreeMap::new();
-    walk(&start, "", skip.as_deref(), &mut files)?;
+    walk(root.as_std_path(), "", &mut files)?;
     Ok(Snapshot {
         root: root.as_str().to_owned(),
         files,
@@ -96,7 +108,6 @@ pub fn snapshot(root: &Utf8Path, skip: Option<&Utf8Path>) -> Result<Snapshot, Ch
 fn walk(
     dir: &std::path::Path,
     prefix: &str,
-    skip: Option<&std::path::Path>,
     files: &mut BTreeMap<String, Stamp>,
 ) -> Result<(), CheckError> {
     for entry in std::fs::read_dir(dir)? {
@@ -113,9 +124,7 @@ fn walk(
         };
         let kind = entry.file_type()?;
         if kind.is_dir() {
-            if skip != Some(path.as_path()) {
-                walk(&path, &rel, skip, files)?;
-            }
+            walk(&path, &rel, files)?;
         } else if kind.is_file() {
             let meta = entry.metadata()?;
             files.insert(rel, (meta.len(), nanos(meta.modified()?)));
@@ -191,16 +200,20 @@ pub fn read_kept(data_dir: &Utf8Path, root: &Utf8Path) -> Result<Option<Snapshot
 /// Records `root` and keeps it, unless a snapshot of the same folder is already kept (so the
 /// comparison covers every run since the first). The first writer wins, even across threads
 /// and app instances: the record is linked into place, which fails if one is already there.
-/// Returns the kept snapshot.
+/// Returns the kept snapshot. Refuses a folder that overlaps `data_dir`, before writing.
 ///
 /// # Errors
-/// If the folder cannot be read, or the record cannot be read or written.
+/// If the folder overlaps `data_dir` or cannot be read, or the record cannot be read or
+/// written.
 pub fn keep_first(data_dir: &Utf8Path, root: &Utf8Path) -> Result<Snapshot, CheckError> {
     static WRITER: AtomicU64 = AtomicU64::new(0);
+    if overlaps(root, data_dir) {
+        return Err(CheckError::Overlaps);
+    }
     if let Some(kept) = read_kept(data_dir, root)? {
         return Ok(kept);
     }
-    let first = snapshot(root, Some(data_dir))?;
+    let first = snapshot(root)?;
     let file = baseline_file(data_dir, root);
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir)?;

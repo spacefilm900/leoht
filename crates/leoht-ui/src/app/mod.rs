@@ -224,12 +224,17 @@ impl LeohtApp {
         self.grid_selected
     }
 
-    /// True when no folder is open or its scan has finished.
+    /// True when no folder is open, or its scan has finished and the folder list counts every
+    /// photo the scan found (the last list can arrive after the scan's end).
     #[must_use]
     pub fn is_scanned(&self) -> bool {
-        self.session
-            .as_ref()
-            .is_none_or(|s| matches!(s.scan(), Scan::Done { .. }))
+        self.session.as_ref().is_none_or(|s| match s.scan() {
+            Scan::Done { photos, .. } => s
+                .tree()
+                .and_then(|t| t.tree().node(""))
+                .is_some_and(|top| top.total == photos),
+            Scan::Running { .. } => false,
+        })
     }
 
     /// True once the screen has nothing left to fill in: the folder list is there and every

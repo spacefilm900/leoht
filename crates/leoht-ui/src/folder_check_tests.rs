@@ -18,9 +18,9 @@ fn a_folder_nobody_touched_compares_unchanged() {
     std::fs::create_dir_all(dir.join("a/.hidden")).unwrap();
     std::fs::write(dir.join("a/x.jpg"), b"xx").unwrap();
     std::fs::write(dir.join("a/.hidden/y.jpg"), b"y").unwrap();
-    let before = snapshot(&dir, None).unwrap();
+    let before = snapshot(&dir).unwrap();
     assert_eq!(before.files.len(), 2);
-    let after = compare(&before, &snapshot(&dir, None).unwrap());
+    let after = compare(&before, &snapshot(&dir).unwrap());
     assert!(after.unchanged());
     assert_eq!(after.files, 2);
 }
@@ -31,11 +31,11 @@ fn a_changed_an_added_and_a_removed_file_are_all_reported() {
     std::fs::write(dir.join("keep.jpg"), b"k").unwrap();
     std::fs::write(dir.join("edit.jpg"), b"e").unwrap();
     std::fs::write(dir.join("gone.jpg"), b"g").unwrap();
-    let before = snapshot(&dir, None).unwrap();
+    let before = snapshot(&dir).unwrap();
     std::fs::write(dir.join("edit.jpg"), b"edited").unwrap();
     std::fs::remove_file(dir.join("gone.jpg")).unwrap();
     std::fs::write(dir.join("new.jpg"), b"n").unwrap();
-    let after = compare(&before, &snapshot(&dir, None).unwrap());
+    let after = compare(&before, &snapshot(&dir).unwrap());
     assert_eq!(after.changed, vec!["edit.jpg", "gone.jpg", "new.jpg"]);
     // keep, edit, gone and new: four distinct paths were compared.
     assert_eq!(after.files, 4);
@@ -46,10 +46,10 @@ fn the_count_is_of_distinct_paths_when_one_file_replaces_another() {
     let (_t, dir) = temp();
     std::fs::write(dir.join("a.jpg"), b"a").unwrap();
     std::fs::write(dir.join("b.jpg"), b"b").unwrap();
-    let before = snapshot(&dir, None).unwrap();
+    let before = snapshot(&dir).unwrap();
     std::fs::remove_file(dir.join("b.jpg")).unwrap();
     std::fs::write(dir.join("c.jpg"), b"c").unwrap();
-    let after = compare(&before, &snapshot(&dir, None).unwrap());
+    let after = compare(&before, &snapshot(&dir).unwrap());
     assert_eq!(after.files, 3);
     assert_eq!(after.changed.len(), 2);
 }
@@ -82,7 +82,7 @@ fn opening_another_folder_keeps_the_first_snapshot_of_each() {
     keep_first(&data, &b).unwrap();
     std::fs::write(a.join("a.jpg"), b"changed").unwrap();
     assert_eq!(keep_first(&data, &a).unwrap(), first_a);
-    let now = snapshot(&a, None).unwrap();
+    let now = snapshot(&a).unwrap();
     assert_eq!(compare(&first_a, &now).changed, vec!["a.jpg"]);
 }
 
@@ -112,27 +112,31 @@ fn modification_times_before_1970_are_kept_apart() {
             .unwrap();
     };
     set(100);
-    let before = snapshot(&dir, None).unwrap();
+    let before = snapshot(&dir).unwrap();
     assert!(before.files["old.jpg"].1 < 0, "{:?}", before.files);
     set(200);
-    let after = compare(&before, &snapshot(&dir, None).unwrap());
+    let after = compare(&before, &snapshot(&dir).unwrap());
     assert_eq!(after.changed, vec!["old.jpg"]);
 }
 
 #[test]
-fn the_check_never_records_its_own_working_folder() {
+fn a_folder_that_holds_or_lies_inside_the_working_folder_is_refused() {
     let (_t, trial) = temp();
     let data = trial.join("data");
-    std::fs::create_dir_all(trial.join("samples")).unwrap();
-    std::fs::write(trial.join("samples/a.jpg"), b"a").unwrap();
-    // The user chose the trial folder itself, which holds Leoht's own data folder.
-    let first = keep_first(&data, &trial).unwrap();
-    assert_eq!(
-        first.files.keys().collect::<Vec<_>>(),
-        vec!["samples/a.jpg"]
-    );
-    let now = snapshot(&trial, Some(&data)).unwrap();
-    assert!(compare(&first, &now).unchanged(), "{now:?}");
+    std::fs::create_dir_all(data.join("cache")).unwrap();
+    std::fs::write(trial.join("a.jpg"), b"a").unwrap();
+    // The trial folder itself, the working folder itself, and a folder inside it: the check
+    // would write into the chosen folder, so it refuses before writing anything.
+    for chosen in [trial.clone(), data.clone(), data.join("cache")] {
+        assert!(
+            matches!(keep_first(&data, &chosen), Err(CheckError::Overlaps)),
+            "{chosen}"
+        );
+        assert!(!baseline_file(&data, &chosen).exists());
+    }
+    assert!(!data.join("folder-check").exists());
+    let (_o, other) = temp();
+    assert!(keep_first(&data, &other).is_ok());
 }
 
 #[cfg(target_os = "linux")]
@@ -142,5 +146,5 @@ fn a_name_that_is_not_utf8_is_refused_rather_than_renamed() {
     let (_t, dir) = temp();
     let name = std::ffi::OsStr::from_bytes(b"bad\xff.jpg");
     std::fs::write(dir.as_std_path().join(name), b"x").unwrap();
-    assert!(matches!(snapshot(&dir, None), Err(CheckError::NotUtf8(_))));
+    assert!(matches!(snapshot(&dir), Err(CheckError::NotUtf8(_))));
 }

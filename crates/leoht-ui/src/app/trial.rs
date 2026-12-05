@@ -53,14 +53,15 @@ impl Details {
     }
 }
 
-/// How the folder check came out: `Ok(None)` if no folder of the user's own was opened.
-type Check = Result<Option<Comparison>, ()>;
+/// How the folder check came out: `Ok(None)` if no folder of the user's own was opened, or
+/// the line saying why it could not be made.
+type Check = Result<Option<Comparison>, Str>;
 
 /// What the report says about the folder check.
 fn check_line(result: Check) -> (String, Option<usize>) {
     match result {
         Ok(None) => (Str::TrialCheckNotYet.text().to_owned(), None),
-        Err(()) => (Str::TrialCheckFailed.text().to_owned(), None),
+        Err(why) => (why.text().to_owned(), None),
         Ok(Some(c)) if c.unchanged() => (Str::TrialCheckUnchanged.text().to_owned(), Some(c.files)),
         Ok(Some(c)) => {
             let mut line = Str::TrialCheckChanged.with_count(c.changed.len() as u64);
@@ -86,17 +87,26 @@ struct Facts {
 
 /// Compares the folder with its first record, once that record is made.
 fn check(facts: &Facts) -> Check {
-    let (Some(data), Some(root)) = (&facts.data_dir, &facts.root) else {
+    let failed = |_| Str::TrialCheckFailed;
+    let Some(root) = &facts.root else {
         return Ok(None);
     };
-    if facts.baseline.as_ref().is_some_and(|b| !b.wait()) {
-        return Err(());
+    // A folder of the user's own is open, so a missing record is a failure, not "not yet".
+    let data = facts
+        .data_dir
+        .as_deref()
+        .and_then(Utf8Path::from_path)
+        .ok_or(Str::TrialCheckFailed)?;
+    if folder_check::overlaps(root, data) {
+        return Err(Str::TrialCheckOverlaps);
     }
-    let data = Utf8Path::from_path(data).ok_or(())?;
-    let Some(kept) = folder_check::read_kept(data, root).map_err(|_| ())? else {
-        return Ok(None);
-    };
-    let now = folder_check::snapshot(root, Some(data)).map_err(|_| ())?;
+    if facts.baseline.as_ref().is_some_and(|b| !b.wait()) {
+        return Err(Str::TrialCheckFailed);
+    }
+    let kept = folder_check::read_kept(data, root)
+        .map_err(failed)?
+        .ok_or(Str::TrialCheckFailed)?;
+    let now = folder_check::snapshot(root).map_err(failed)?;
     Ok(Some(folder_check::compare(&kept, &now)))
 }
 
