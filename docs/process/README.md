@@ -5,6 +5,7 @@ How Leoht is built, in public. Per `LEOHT_PLAN.md`, each phase produces working 
 | File | What it is |
 |------|------------|
 | [agentic-workflow.md](agentic-workflow.md) | How agents are used: spec-first, isolated agents, contracts, CI as the referee. |
+| [agent-practices/](agent-practices/) | How agents verify, debug and write tests (adapted from three Superpowers skills; the plugin is not installed). |
 | [phase-gates.md](phase-gates.md) | Phase entry/exit criteria, human-in-the-loop gates, GitHub Issues/PRs as the coordination surface. |
 | [phase-2-plan.md](phase-2-plan.md) | Phase 2 (viewer and grid UI): sub-phases, PR-by-PR plan and sizing, risks, and the decisions Keith made (2026-12-01). |
 | [phase-2-test-strategy.md](phase-2-test-strategy.md) | How the UI is tested: model tests, headless interaction tests, snapshots, work counts, performance targets. |

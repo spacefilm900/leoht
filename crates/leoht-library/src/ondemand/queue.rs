@@ -12,7 +12,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use leoht_core::Photo;
+use leoht_core::{Photo, RelPath};
 
 /// How badly a thumbnail is wanted. The order is the order of service: `Visible` first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -28,7 +28,7 @@ pub enum Priority {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Key {
     /// The photo's library-relative path.
-    pub path: String,
+    pub path: RelPath,
     /// Longest edge of the thumbnail, in pixels.
     pub edge: u32,
 }
@@ -51,7 +51,7 @@ impl Job {
     #[must_use]
     pub fn key(&self) -> Key {
         Key {
-            path: self.photo.path.as_str().to_owned(),
+            path: self.photo.path.clone(),
             edge: self.edge,
         }
     }
@@ -110,15 +110,19 @@ impl JobQueue {
         self.entries.contains_key(key)
     }
 
-    /// Adds a job, merging with a waiting one for the same key (keeping the higher priority and
-    /// the newer generation, and making it the newest). If the line is then over its cap, the
+    /// Adds a job, merging with a waiting one for the same key (keeping the higher priority, and
+    /// the generation and photo snapshot of whichever request is newer, so a merged job always
+    /// describes one request; it becomes the newest in its priority). If the line is then over its cap, the
     /// least wanted jobs (lowest priority, oldest) are dropped.
     pub fn push(&mut self, mut job: Job) -> Pushed {
         let key = job.key();
         let merged = if let Some(old) = self.entries.remove(&key) {
             self.order.remove(&(old.job.priority, old.seq));
             job.priority = job.priority.max(old.job.priority);
-            job.generation = job.generation.max(old.job.generation);
+            if old.job.generation > job.generation {
+                job.generation = old.job.generation;
+                job.photo = old.job.photo;
+            }
             true
         } else {
             false
@@ -146,7 +150,14 @@ impl JobQueue {
 
     /// Takes the job to serve next: the highest priority, and within it the newest.
     pub fn pop(&mut self) -> Option<Job> {
-        let (_, key) = self.order.pop_last()?;
+        self.pop_ready(|_| false)
+    }
+
+    /// Like [`pop`](Self::pop), but skips jobs whose key is `busy` (already being worked on);
+    /// they stay waiting, in their place.
+    pub fn pop_ready(&mut self, busy: impl Fn(&Key) -> bool) -> Option<Job> {
+        let (&slot, _) = self.order.iter().rev().find(|(_, key)| !busy(key))?;
+        let key = self.order.remove(&slot)?;
         self.entries.remove(&key).map(|e| e.job)
     }
 
