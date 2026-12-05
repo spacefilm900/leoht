@@ -110,11 +110,12 @@ strings! {
     TrialDetailsTitle, Title, "Trial details";
     TrialDetailsWorking, Message, "Checking your folder…";
     TrialDetailsCopied, Message, "Copied. Paste them into the trial issue on GitHub.";
-    TrialDetailsNotCopied, Message, "Select the text below and copy it with Command-C.";
+    TrialDetailsNotCopied, Message, "Leoht could not copy them. Take a picture of this window instead: press Shift-Command-4, then Space, then click the window.";
+    TrialDetailsFailed, Message, "Leoht could not make the trial details. Close this window and choose Help > Copy trial details again.";
     TrialCheckUnchanged, Message, "unchanged (every file has the same size and date as when Leoht first opened it)";
     TrialCheckChanged, Message, "{count} files changed since Leoht first opened it";
     TrialCheckNotYet, Message, "not checked (no folder of your own has been opened yet)";
-    TrialCheckFailed, Message, "could not be checked (the folder could not be read)";
+    TrialCheckFailed, Message, "could not be checked (the folder or Leoht's record of it could not be read)";
     TrialLineHeading, Title, "Leoht trial details";
     TrialLineBuild, Label, "Build";
     TrialLineMac, Label, "Mac";
