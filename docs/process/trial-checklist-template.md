@@ -9,7 +9,7 @@ Copy this into the trial issue and fill it in. It exists to keep trials very eas
 
 **Needs:** a Mac with Apple silicon. No Rust, no Xcode, no building.
 
-**First launch:** `<one line, for example the right-click "Open" step if the build is unsigned>`
+**First launch:** `APP="$(find ~/Downloads -maxdepth 3 -name Leoht.app -print -quit)" && echo "$APP" && xattr -dr com.apple.quarantine "$APP" && open "$APP"`
 
 **Photos:** `<bundled samples open automatically>` or `<choose any folder with Open Folder>`. Your original photos are not
 changed by this trial: `<read-only / works on copies>`.

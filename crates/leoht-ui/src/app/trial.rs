@@ -9,7 +9,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use camino::{Utf8Path, Utf8PathBuf};
 use eframe::egui;
 use leoht_ui_model::strings::{scan_done_status, scan_running_status};
-use leoht_ui_model::{Menu, Str};
+use leoht_ui_model::{Menu, Str, display_folder_name};
 
 use super::LeohtApp;
 pub(super) use super::baseline::{Baseline, FailUnlessFinished};
@@ -227,7 +227,7 @@ impl LeohtApp {
             folder_name: self
                 .session
                 .as_ref()
-                .map(|s| s.root_name().to_owned())
+                .map(|s| display_folder_name(s.root_name()))
                 .unwrap_or_default(),
             root: own,
             scan: self.session.as_ref().map(crate::session::Session::scan),

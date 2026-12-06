@@ -8,15 +8,17 @@ Needs: a Mac with Apple silicon (M1 or newer) and macOS 15 or newer. Nothing to 
 
 Start (copy this whole line into Terminal and press Return):
 
-    xattr -dr com.apple.quarantine ~/Downloads/leoht-trial && open ~/Downloads/leoht-trial/Leoht.app
+    APP="$(find ~/Downloads -maxdepth 3 -name Leoht.app -print -quit)" && echo "$APP" && xattr -dr com.apple.quarantine "$APP" && open "$APP"
 
-That line assumes the leoht-trial folder is in your Downloads folder, where the download
-lands. If you moved it, type `xattr -dr com.apple.quarantine ` (with a space after it), drag
-the leoht-trial folder from Finder into Terminal, press Return, then double-click Leoht.app.
-
-The xattr part tells macOS you trust this folder (it is an unsigned early build, so macOS
-would otherwise block it). It only touches this folder. After the first time you can open
+That line finds Leoht.app in your Downloads folder, even if the zip unpacked under a
+slightly different name (for example "leoht-trial 2"). It prints the path it found, then
+tells macOS you trust it (this is an unsigned early build, so macOS would otherwise block
+it) and opens the app. It only touches that app. After the first time you can open
 Leoht.app with a double-click.
+
+If Terminal prints a blank line, the app is not in Downloads: type
+`xattr -dr com.apple.quarantine ` (with a space after it), drag Leoht.app from Finder into
+Terminal, press Return, then double-click Leoht.app.
 
 The first window has two buttons:
   * Choose a folder...      pick a folder of your own photos (a normal Mac folder dialog)

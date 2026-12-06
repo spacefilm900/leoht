@@ -309,3 +309,17 @@ fn with_no_photos_in_the_top_folder_the_first_folder_with_photos_is_selected() {
 
 #[path = "session_events_tests.rs"]
 mod events;
+
+#[test]
+fn a_folder_name_with_a_colon_is_shown_as_finder_would_show_it() {
+    let mut session = opened();
+    session.on_event(folders(&[("Edited B:W", 4)]));
+    session.select("Edited B:W");
+    assert_eq!(
+        session.view(),
+        View::Folder {
+            name: leoht_ui_model::display_folder_name("Edited B:W"),
+            photos: 4
+        }
+    );
+}

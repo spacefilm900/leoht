@@ -130,6 +130,8 @@ strings! {
     CountNoPhotos, Label, "No photos";
     CountOnePhoto, Label, "1 photo";
     CountPhotos, Label, "{count} photos";
+    FolderCountTooltip, Message, "{count} photos, including subfolders";
+    FolderCountTooltipOne, Message, "1 photo, including subfolders";
 
     // Actions: a name, and a sentence for screen readers and tooltips.
     OpenFolderLabel, Label, "Choose a folder…";
@@ -270,6 +272,15 @@ pub fn photo_count(count: u64) -> String {
         0 => Str::CountNoPhotos.text().to_owned(),
         1 => Str::CountOnePhoto.text().to_owned(),
         n => Str::CountPhotos.with_count(n),
+    }
+}
+
+/// The folder-list count tooltip: the number includes photos in subfolders (UX-013).
+#[must_use]
+pub fn folder_count_tooltip(count: u64) -> String {
+    match count {
+        1 => Str::FolderCountTooltipOne.text().to_owned(),
+        n => Str::FolderCountTooltip.with_count(n),
     }
 }
 

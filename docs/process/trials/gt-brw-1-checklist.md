@@ -6,14 +6,13 @@ _The filled-in trial checklist ([template](../trial-checklist-template.md)); the
 About 10 minutes. You need a Mac with Apple silicon (M1 or newer), macOS 15 or newer, and a folder of your own photos. Nothing to install, no Rust, no Xcode.
 
 ## Get it and start it (T1, T2, T4)
-1. **Before you download:** if you still have a folder called **leoht-trial** in Downloads from the first trial, drag that old folder to the Bin **now**. Otherwise the new one unpacks as **leoht-trial 2**, and the line in step 2 would open the old folder.
-   **Download:** click [leoht-trial-macos-arm64.zip](https://github.com/spacefilm900/leoht/releases/download/trial-gt-brw-1/leoht-trial-macos-arm64.zip). If Downloads shows the zip rather than a folder, double-click the zip.
-   *Already have a **leoht-trial 2**?* Drag the old **leoht-trial** to the Bin. Then rename **leoht-trial 2** to **leoht-trial**: click it once, press Return, type `leoht-trial` and press Return again.
+1. **Download:** click [leoht-trial-macos-arm64.zip](https://github.com/spacefilm900/leoht/releases/download/trial-gt-brw-1/leoht-trial-macos-arm64.zip). If Downloads shows the zip rather than a folder, double-click the zip.
+   If you still have a **leoht-trial** folder from an earlier *app* trial, drag that old folder to the Bin first, so the start line cannot pick the old copy of Leoht.app.
 2. **Start:** open Terminal, paste this whole line and press Return:
 
-   `xattr -dr com.apple.quarantine ~/Downloads/leoht-trial && open ~/Downloads/leoht-trial/Leoht.app`
+   `APP="$(find ~/Downloads -maxdepth 3 -name Leoht.app -print -quit)" && echo "$APP" && xattr -dr com.apple.quarantine "$APP" && open "$APP"`
 
-   (The first part tells macOS you trust this one folder, because the build is unsigned. After this, a double-click on Leoht.app is enough.)
+   (The line finds Leoht.app in Downloads even if the zip unpacked under a slightly different name, such as **leoht-trial 2**. It prints the path it found, then tells macOS you trust this unsigned build. After this, a double-click on Leoht.app is enough. If Terminal prints a blank line, the app is not in Downloads: see the README.)
    A window opens with **Choose a folder…** and **Try the sample photos**. *Could you tell what to do?* (yes / mostly / no)
 
 ## What to try (T3, T5, T6, T8)

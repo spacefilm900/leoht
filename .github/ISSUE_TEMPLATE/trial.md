@@ -7,7 +7,9 @@ labels: trial
 
 **Get it (one step):** <!-- one download link or one command -->
 
-**First launch:** <!-- one line, e.g. right-click Open for an unsigned build -->
+**First launch:** <!-- paste this whole line into Terminal:
+APP="$(find ~/Downloads -maxdepth 3 -name Leoht.app -print -quit)" && echo "$APP" && xattr -dr com.apple.quarantine "$APP" && open "$APP"
+-->
 
 **What to try (at most 10 items, about 10 minutes):**
 1.

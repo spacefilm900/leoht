@@ -3,6 +3,7 @@
 //! decided by `Session`.
 
 use eframe::egui;
+use leoht_ui_model::strings::folder_count_tooltip;
 use leoht_ui_model::{Action, Sort, SortKey, Str, TreeView};
 
 /// What the user did in the folder list this frame.
@@ -105,7 +106,8 @@ pub fn draw(
                     }
                     let response = ui.selectable_label(row.selected, text);
                     has_focus |= response.has_focus();
-                    ui.weak(row.total.to_string());
+                    ui.weak(row.total.to_string())
+                        .on_hover_text(folder_count_tooltip(row.total));
                     if response.clicked() {
                         input.push(TreeInput::Select(row.path.clone()));
                     }
