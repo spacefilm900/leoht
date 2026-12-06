@@ -159,3 +159,25 @@ fn when_nothing_is_left_the_selection_is_cleared_with_its_own_notice() {
     });
     assert_eq!(paths(&view), ["", "a"]);
 }
+
+#[test]
+fn a_folder_name_is_shown_as_finder_would_show_it() {
+    let tree = FolderTree::build(
+        [stat("holidays/2:9-5:9 EOS5D", 3, 0, 0)],
+        "Photos",
+        Sort::default(),
+    );
+    assert_eq!(
+        tree.node("holidays/2:9-5:9 EOS5D").unwrap().name,
+        "2:9-5:9 EOS5D"
+    );
+    let mut view = TreeView::new(tree);
+    view.select("holidays/2:9-5:9 EOS5D");
+    let row = view
+        .rows()
+        .into_iter()
+        .find(|r| r.path == "holidays/2:9-5:9 EOS5D")
+        .expect("the folder is listed");
+    assert_eq!(row.name, crate::display_folder_name("2:9-5:9 EOS5D"));
+    assert_eq!(row.path, "holidays/2:9-5:9 EOS5D");
+}

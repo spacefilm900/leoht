@@ -92,6 +92,15 @@ fn counts_read_as_plain_words() {
 }
 
 #[test]
+fn a_folder_count_tooltip_says_the_number_includes_subfolders() {
+    assert_eq!(folder_count_tooltip(1), "1 photo, including subfolders");
+    assert_eq!(
+        folder_count_tooltip(2411),
+        "2411 photos, including subfolders"
+    );
+}
+
+#[test]
 fn the_scan_status_says_photo_for_one_and_photos_otherwise() {
     assert_eq!(
         scan_running_status(1),
@@ -121,6 +130,7 @@ fn only_known_placeholders_appear_and_only_in_counts() {
                 | Str::ScanRunningStatus
                 | Str::ScanDoneStatus
                 | Str::TrialCheckChanged
+                | Str::FolderCountTooltip
         );
         assert_eq!(has, counting, "{s:?}");
     }

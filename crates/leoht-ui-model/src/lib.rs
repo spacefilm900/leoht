@@ -16,8 +16,10 @@
 //!
 //! * [`tree`]: the folder tree, its counts and order, what is open and selected, and the keys
 //!   that move through it, with changes applied in place (ADR-0010 section 5, FR-BRW-01).
+//! * [`display_folder_name`]: the name shown for a folder, matching Finder on macOS (UX-012).
 
 pub mod actions;
+pub mod display;
 pub mod empty_states;
 pub mod errors;
 pub mod grid;
@@ -29,6 +31,7 @@ pub mod strings;
 pub mod tree;
 
 pub use actions::{Action, ActionInfo, Menu, Route, Scope};
+pub use display::display_folder_name;
 pub use errors::{ErrorInfo, ErrorKind};
 pub use keys::{Key, KeyName};
 pub use sort::{Sort, SortKey};
