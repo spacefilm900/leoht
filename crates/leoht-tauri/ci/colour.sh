@@ -14,7 +14,13 @@ mkdir -p "$T/library" && cp "$T/pictures/"*.png "$T/library/"
 LEOHT_CACHE_DIR="$T/cache" LEOHT_OPEN="$T/library" LEOHT_COLOUR_DIR="$T/pictures" \
   LEOHT_COLOUR_OUT="$OUT/colour-report.json" "$TAURI" > "$OUT/colour.log" 2>&1 &
 pid=$!
-sleep 20
+# The page writes its report once the pictures and thumbnails are drawn: wait for it (bounded).
+for _ in $(seq 1 90); do
+  [ -s "$OUT/colour-report.json" ] && break
+  sleep 1
+done
+[ -s "$OUT/colour-report.json" ] || echo "TIMEOUT: no colour report after 90 s" | tee "$OUT/colour-timeout.txt"
+sleep 1
 screencapture -x "$OUT/screen-colour.png" || echo "screencapture: exit $?"
 # Where the window is on screen (the page's own screenX/screenY are not in screen coordinates
 # in WKWebView). The title bar overlays the page, so the page starts at the window's top left.

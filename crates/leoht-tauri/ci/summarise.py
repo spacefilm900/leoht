@@ -42,8 +42,9 @@ egui = [kv(f"first-egui-{i}.txt") for i in (1, 2, 3)]
 egui_ok = ["smoke ok" in (D / f"first-egui-{i}.txt").read_text() if (D / f"first-egui-{i}.txt").exists() else False
            for i in (1, 2, 3)]
 res["first_thumb_ms_tauri"] = [t.get("firstThumbMs") for t in tauri]
-res["settled_ms_tauri"] = [t.get("settledMs") for t in tauri]
-res["settled_ms_egui_smoke"] = [int(e["wall_ms"]) if "wall_ms" in e else None for e in egui]
+# A run that timed out has an elapsed time but did not settle: shown as such, not averaged.
+res["settled_ms_tauri"] = [t.get("settledMs") if t.get("settled") else None for t in tauri]
+res["settled_ms_egui_smoke"] = [int(e["wall_ms"]) if "wall_ms" in e and ok else None for e, ok in zip(egui, egui_ok)]
 res["egui_smoke_ok"] = egui_ok
 scroll = load("scroll-100k.json") or {}
 res["scroll"] = scroll
@@ -61,7 +62,7 @@ res["keys"] = keys
 
 
 def ms(v):
-    return "–" if v is None else f"{v:,.0f} ms"
+    return "did not finish" if v is None else f"{v:,.0f} ms"
 
 
 def frames(f):
@@ -81,7 +82,7 @@ lines.append(f"| 1 | fast 12,000 pt/s | {frames(fa)} |")
 look = scroll.get("scrollLook", {}).get("drawnShareAvg")
 lines.append(f"| 1 | tiles on screen showing their picture while scrolling 3,000 pt/s | "
              f"{'–' if look is None else f'{look:.0%}'} |")
-lines.append(f"| 1 | jump to the middle, until settled | {ms(scroll.get('jumpSettleMs'))} |")
+lines.append(f"| 1 | jump to the middle, until settled | {ms(scroll.get('jumpSettleMs') if scroll.get('jumpSettled') else None)} |")
 lines.append(f"| 1 | page elements (DOM nodes) with 100,000 photos | {scroll.get('domNodes', '–')} |")
 tw = scroll.get("thumbnailWaitMs") or {}
 if tw.get("count"):

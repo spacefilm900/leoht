@@ -1,8 +1,8 @@
 #!/bin/bash
 # Gates 1, 2 and 6 on a macOS runner. Usage:
 #   measure.sh <leoht-tauri executable> <leoht-ui executable> <xtask executable> <out dir>
-# Writes JSON and text files into <out dir>; never fails the job on a slow number (the summary
-# reports it), only on a run that did not happen.
+# Writes JSON and text files into <out dir>. A slow number never fails the job (the summary
+# reports it); a run that did not happen does (non-zero exit, after everything else ran).
 set -uo pipefail
 TAURI=$1
 EGUI=$2
@@ -43,7 +43,9 @@ LEOHT_CACHE_DIR="$T/cache100k" LEOHT_OPEN="$T/lib100k" LEOHT_SELECT=$SEL \
 echo "== gate 6: idle memory (2,411 photos open, 30 s after start, warm cache)"
 webkit_kb() { ps -axo rss=,comm= | awk '/com.apple.WebKit/ {s += $1} END {print s + 0}'; }
 before=$(webkit_kb)
-LEOHT_CACHE_DIR="$T/cache" LEOHT_OPEN="$T/lib2411" "$TAURI" > "$OUT/idle-tauri.log" 2>&1 &
+# Both apps show the same folder (egui, with no saved preferences, opens the first folder that
+# has photos of its own: the one in $SEL), so the two memory figures compare like with like.
+LEOHT_CACHE_DIR="$T/cache" LEOHT_OPEN="$T/lib2411" LEOHT_SELECT=$SEL "$TAURI" < /dev/null > "$OUT/idle-tauri.log" 2>&1 &
 pid=$!
 sleep 30
 {
@@ -65,4 +67,9 @@ footprint "$pid" > "$OUT/footprint-egui.txt" 2>&1 || true
 screencapture -x "$OUT/screen-egui.png" || true
 kill $pid 2>/dev/null; wait $pid 2>/dev/null
 echo "egui_exe_kb=$(du -sk "$EGUI" | cut -f1)" | tee -a "$OUT/size-egui.txt"
-exit 0
+# Fail on a run that did not happen: a timed-out or crashed benchmark leaves no report.
+missing=0
+for f in first-tauri-1 first-tauri-2 first-tauri-3 scroll-100k; do
+  [ -s "$OUT/$f.json" ] || { echo "MISSING REPORT: $f.json"; missing=1; }
+done
+exit $missing

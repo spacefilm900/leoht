@@ -61,3 +61,63 @@ fn visit(dir: &Path, over_hard: &mut Vec<String>) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A workspace-shaped scratch folder with the three source roots.
+    fn workspace() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        for root in ["crates", "xtask", "tests"] {
+            fs::create_dir_all(dir.path().join(root)).unwrap();
+        }
+        dir
+    }
+
+    fn write(dir: &tempfile::TempDir, rel: &str, lines: usize) {
+        let path = dir.path().join(rel);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "x\n".repeat(lines)).unwrap();
+    }
+
+    #[test]
+    fn five_hundred_lines_pass_and_five_hundred_and_one_fail_in_each_checked_kind() {
+        for ext in ["rs", "ts", "tsx"] {
+            let ok = workspace();
+            write(&ok, &format!("crates/a/src/f.{ext}"), HARD_LIMIT);
+            assert!(check(ok.path()).is_ok(), "{ext}: {HARD_LIMIT} lines");
+            let bad = workspace();
+            write(&bad, &format!("crates/a/src/f.{ext}"), HARD_LIMIT + 1);
+            let err = check(bad.path()).unwrap_err().to_string();
+            assert!(err.contains(&format!("f.{ext}")), "{ext}: {err}");
+        }
+    }
+
+    #[test]
+    fn other_kinds_of_file_are_not_counted() {
+        let dir = workspace();
+        write(&dir, "crates/a/web/styles.css", HARD_LIMIT + 100);
+        write(&dir, "crates/a/web/data.json", HARD_LIMIT + 100);
+        assert!(check(dir.path()).is_ok());
+    }
+
+    #[test]
+    fn installed_packages_and_build_output_are_skipped_at_any_depth() {
+        let dir = workspace();
+        for skipped in SKIPPED {
+            write(
+                &dir,
+                &format!("crates/a/web/{skipped}/pkg/big.ts"),
+                HARD_LIMIT + 1,
+            );
+            write(&dir, &format!("crates/a/{skipped}/big.rs"), HARD_LIMIT + 1);
+        }
+        assert!(check(dir.path()).is_ok());
+        write(&dir, "crates/a/web/src/real.tsx", HARD_LIMIT + 1);
+        assert!(
+            check(dir.path()).is_err(),
+            "a real source file next to them still counts"
+        );
+    }
+}
