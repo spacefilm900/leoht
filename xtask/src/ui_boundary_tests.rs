@@ -174,36 +174,52 @@ fn the_real_workspace_obeys_the_rule_and_the_list_still_bites() {
     let policy = parse_policy(include_str!("../gui-crates.txt")).unwrap();
     assert_eq!(violations(&graph, &policy), Vec::<String>::new());
 
-    let ui = graph
-        .members
-        .iter()
-        .find(|m| graph.names.get(*m).is_some_and(|n| n == "leoht-ui"))
-        .expect("leoht-ui is a workspace crate");
-    let mut stack = vec![ui];
-    let mut seen = BTreeSet::new();
-    while let Some(id) = stack.pop() {
-        if seen.insert(id) {
-            stack.extend(graph.edges.get(id).into_iter().flatten());
-        }
-    }
-    let reached: BTreeSet<&str> = seen
-        .iter()
-        .filter_map(|id| graph.names.get(*id))
-        .map(String::as_str)
-        .collect();
+    let reached = reached_from(&graph, "leoht-ui");
     for expected in ["eframe", "egui", "wgpu", "winit"] {
         assert!(
             reached.contains(expected),
             "leoht-ui no longer reaches `{expected}`; update gui-crates.txt"
         );
     }
+    // The React + Tauri proof (LM-9): its shell is listed too, so the list still bites for it.
+    let reached = reached_from(&graph, "leoht-tauri");
+    for expected in ["tauri", "wry", "tao"] {
+        assert!(
+            reached.contains(expected),
+            "leoht-tauri no longer reaches `{expected}`; update gui-crates.txt"
+        );
+        assert!(
+            policy.is_gui(expected),
+            "`{expected}` is not listed as a GUI crate"
+        );
+    }
+}
+
+/// The names of every crate `member` reaches, itself included.
+fn reached_from<'a>(graph: &'a Graph, member: &str) -> BTreeSet<&'a str> {
+    let start = graph
+        .members
+        .iter()
+        .find(|m| graph.names.get(*m).is_some_and(|n| n == member))
+        .unwrap_or_else(|| panic!("{member} is a workspace crate"));
+    let mut stack = vec![start];
+    let mut seen = BTreeSet::new();
+    while let Some(id) = stack.pop() {
+        if seen.insert(id) {
+            stack.extend(graph.edges.get(id).into_iter().flatten());
+        }
+    }
+    seen.iter()
+        .filter_map(|id| graph.names.get(*id))
+        .map(String::as_str)
+        .collect()
 }
 
 #[test]
 fn a_model_crate_with_a_direct_window_handle_dependency_fails_with_the_real_list() {
     // CodeRabbit on #21: ADR-0010 names `raw-window-handle` and `accesskit*`; the list must too.
     let policy = parse_policy(include_str!("../gui-crates.txt")).unwrap();
-    let members = ["leoht-ui-model", "leoht-ui"];
+    let members = ["leoht-ui-model", "leoht-ui", "leoht-tauri"];
     for toolkit in [
         "raw-window-handle",
         "accesskit",

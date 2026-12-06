@@ -45,6 +45,12 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] } # log output
 # --- user interface (ADR-0010; only crates/leoht-ui may depend on it) ---
 eframe = { version = "0.37", default-features = false } # egui application shell; needs Rust 1.95, so leoht-ui sets its own rust-version
 
+# --- Tauri + React front end (LM-9 proof, ADR-0011 Proposed; only crates/leoht-tauri may depend on it) ---
+tauri = { version = "2.13", features = [] } # webview app shell (system WebKit on macOS); MIT OR Apache-2.0
+tauri-build = { version = "2.8", features = [] } # build script for the Tauri app (config, icons, permissions)
+tauri-plugin-dialog = "2.9"         # the Mac's own folder dialog, called from Rust only; MIT OR Apache-2.0
+percent-encoding = "2.3"            # decoding thumbnail URLs served by the leoht:// protocol; MIT OR Apache-2.0
+
 # --- dev / test ---
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] } # benchmarks (scan/catalog baselines)
 insta = { version = "1.49", features = ["json"] }  # snapshot tests (sidecar layout)

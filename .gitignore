@@ -6,3 +6,7 @@
 *.snap.new
 .idea/
 .vscode/
+# The React front end (LM-9): installed packages, build output, Tauri's generated schemas.
+crates/leoht-tauri/web/node_modules/
+crates/leoht-tauri/web/dist/
+crates/leoht-tauri/gen/

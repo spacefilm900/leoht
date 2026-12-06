@@ -44,5 +44,19 @@ gui tauri*
 gui cocoa
 gui objc2-app-kit
 
-# The workspace's own front end
+# Web-view shells and what they bring (the LM-9 React + Tauri proof; `tauri*` is above)
+gui wry
+gui tao
+gui muda
+gui tray-icon
+gui webkit2gtk*
+gui javascriptcore*
+gui soup3*
+gui webview2-com*
+gui objc2-web-kit
+gui rfd
+
+# The workspace's own front ends: egui (ADR-0010) and the React + Tauri proof (LM-9, ADR-0011
+# Proposed)
 app leoht-ui
+app leoht-tauri

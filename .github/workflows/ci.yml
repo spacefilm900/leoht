@@ -48,6 +48,11 @@ jobs:
       - name: Install pinned toolchain
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+      # The React + Tauri proof (crates/leoht-tauri, LM-9) is a workspace crate; on Linux its
+      # web view is WebKitGTK, whose development files the compiler needs.
+      - name: Install WebKitGTK (Linux, for leoht-tauri)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
   file-size:
@@ -80,6 +85,11 @@ jobs:
       - name: Install pinned toolchain
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+      # The React + Tauri proof (crates/leoht-tauri, LM-9) is a workspace crate; on Linux its
+      # web view is WebKitGTK, whose development files the compiler needs.
+      - name: Install WebKitGTK (Linux, for leoht-tauri)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev
       # Volume tests are #[ignore]d here; volume.yml runs them.
       - run: cargo test --workspace --all-features --no-fail-fast
       # The visible check of all eight EXIF orientations (tests/gap_corpus.rs): row 1 the
@@ -163,14 +173,40 @@ jobs:
       - name: Install pinned toolchain
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+      # The React + Tauri proof (crates/leoht-tauri, LM-9) is a workspace crate; on Linux its
+      # web view is WebKitGTK, whose development files the compiler needs.
+      - name: Install WebKitGTK (Linux, for leoht-tauri)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev
       - run: cargo doc --workspace --no-deps --all-features
+
+  # The React front end of the Tauri proof (LM-9): types, tests, licences and a production build.
+  web:
+    name: web front end (React)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: crates/leoht-tauri/web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: crates/leoht-tauri/web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # Shipped packages must be permissive; build-time exceptions are flagged (gate 5).
+      - run: npm run licenses
+      - run: npm run build
 
   # The single required status check. `if: always()` makes it run (and fail)
   # even when a needed job failed or was skipped, instead of being "skipped = green".
   ci-ok:
     name: CI OK
     if: always()
-    needs: [fmt, clippy, file-size, test, trial-check, privacy, ui-boundary, deny, docs]
+    needs: [fmt, clippy, file-size, test, trial-check, privacy, ui-boundary, deny, docs, web]
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any required job did not succeed

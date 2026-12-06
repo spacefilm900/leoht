@@ -1,0 +1,105 @@
+# The React + Tauri UI proof (LM-9, docs/process/spikes/lm9-tauri-react.md, ADR-0011 draft).
+#
+# On a macOS arm64 runner: builds the app bundle ("Leoht React.app"), packages it as an unsigned,
+# ad-hoc-signed zip, and measures the proof's gates: scrolling 100,000 photos (1), time to first
+# thumbnails against egui (2), sRGB and Display P3 colour (3), what macOS accessibility sees and
+# keyboard use (4), bundle size and idle memory (6). Numbers go to the job summary and an artifact.
+#
+# THE ZIP IS A WORKFLOW ARTIFACT ONLY. This workflow never creates a release, a tag or any public
+# download. Not part of `CI OK`: measurements report, they do not gate merges.
+name: Tauri proof (macOS)
+
+on:
+  pull_request:
+    paths:
+      - "crates/leoht-tauri/**"
+      - "crates/leoht-backend/**"
+      - "crates/leoht-ui-model/**"
+      - "crates/leoht-ui/**"
+      - "Cargo.lock"
+      - ".github/workflows/tauri.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tauri-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  MACOSX_DEPLOYMENT_TARGET: "15.0"
+
+jobs:
+  proof:
+    name: React app zip and measurements (macOS arm64)
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false   # runs PR-controlled scripts; needs no git credentials
+      - name: Install pinned toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: crates/leoht-tauri/web/package-lock.json
+
+      - name: Front end (install, tests, licences)
+        working-directory: crates/leoht-tauri/web
+        run: |
+          npm ci
+          npm test
+          npm run licenses
+          npm run build
+
+      - name: Build the app bundle (release, embedded front end)
+        working-directory: crates/leoht-tauri
+        run: web/node_modules/.bin/tauri build --bundles app --ci
+
+      - name: Build egui (for comparison) and xtask
+        run: |
+          cargo build --release -p leoht-ui
+          cargo build --release -p xtask
+
+      - name: Package the zip (ad-hoc signature, size)
+        run: crates/leoht-tauri/ci/package.sh "target/release/bundle/macos/Leoht React.app" target/lm9
+
+      # A single file, uploaded as-is (no second zip around it), so Keith downloads one zip.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: target/lm9/leoht-react-proof-macos-arm64.zip
+          archive: false
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Measure (gates 1, 2, 4 and 6)
+        run: |
+          crates/leoht-tauri/ci/measure.sh \
+            "target/release/bundle/macos/Leoht React.app/Contents/MacOS/leoht-tauri" \
+            target/release/leoht-ui target/release/xtask target/lm9/results
+
+      - name: Colour (gate 3)
+        if: ${{ !cancelled() }}
+        run: |
+          crates/leoht-tauri/ci/colour.sh \
+            "target/release/bundle/macos/Leoht React.app/Contents/MacOS/leoht-tauri" target/lm9/results
+
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          cp target/lm9/size.txt target/lm9/results/ 2>/dev/null || true
+          python3 crates/leoht-tauri/ci/summarise.py target/lm9/results >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: lm9-measurements
+          path: target/lm9/results
+          retention-days: 14
+          if-no-files-found: warn

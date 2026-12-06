@@ -7,6 +7,17 @@
 
 [graph]
 all-features = true
+# Leoht ships desktop builds only (LEOHT_PLAN.md: macOS first, then Windows and Linux). Checking
+# these targets keeps mobile-only dependencies out of the policy: Tauri pulls `reqwest` only for
+# iOS and Android (its mobile dev-server proxy), never for a desktop build (LM-9).
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+    "aarch64-pc-windows-msvc",
+]
 
 [advisories]
 version = 2
@@ -29,6 +40,28 @@ allow = [
     "CC0-1.0",
     "BSL-1.0", # Boost: permissive (xxhash-rust, via criterion/rusqlite deps)
 ]
+
+# LM-9 (React + Tauri proof): MPL-2.0 crates that Tauri brings. **Pending Keith's decision**
+# (the same question as the `colored` exception, ADR-0005); see ADR-0011 (Proposed) and the
+# spike report docs/process/spikes/lm9-tauri-react.md. MPL-2.0 is file-level copyleft: using the
+# files unmodified only obliges us to point to their source. Four are build-time only (Tauri's
+# build script and macros parse HTML to add the content security policy) and do not end up in
+# the app; `option-ext` (via `dirs`) is compiled into the app, unmodified.
+[[licenses.exceptions]]
+crate = "cssparser"
+allow = ["MPL-2.0"]
+[[licenses.exceptions]]
+crate = "cssparser-macros"
+allow = ["MPL-2.0"]
+[[licenses.exceptions]]
+crate = "selectors"
+allow = ["MPL-2.0"]
+[[licenses.exceptions]]
+crate = "dtoa-short"
+allow = ["MPL-2.0"]
+[[licenses.exceptions]]
+crate = "option-ext"
+allow = ["MPL-2.0"]
 
 [bans]
 multiple-versions = "warn" # tighten to "deny" once the dependency tree settles (Phase 1)

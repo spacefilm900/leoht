@@ -1,0 +1,40 @@
+[package]
+name = "leoht-tauri"
+description = "Proof of a React + Tauri front end for Leoht over the unchanged engine (LM-9; ADR-0011, Proposed)."
+version.workspace = true
+edition.workspace = true
+# Tauri 2.13 builds with the workspace toolchain; like leoht-ui, this front end may carry a higher
+# floor than the engine crates' MSRV (ADR-0010). 1.95 matches leoht-ui.
+rust-version = "1.95"
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "leoht_tauri"
+path = "src/lib.rs"
+
+[[bin]]
+name = "leoht-tauri"
+path = "src/main.rs"
+
+[dependencies]
+leoht-backend = { path = "../leoht-backend" }
+leoht-ui-model = { path = "../leoht-ui-model" }
+camino.workspace = true # paths handed to the backend are UTF-8, checked once at the edge
+serde.workspace = true # the data sent to the web view
+serde_json.workspace = true # the benchmark report
+percent-encoding.workspace = true
+tauri.workspace = true
+tauri-plugin-dialog.workspace = true
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dev-dependencies]
+leoht-testkit = { path = "../leoht-testkit" }
+tempfile.workspace = true
+
+[lints]
+workspace = true
