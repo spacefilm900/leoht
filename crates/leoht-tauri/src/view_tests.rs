@@ -227,3 +227,73 @@ fn a_finished_scan_counts_the_selected_folder_again() {
         }]
     );
 }
+
+#[test]
+fn a_wanted_folder_survives_an_empty_list_and_a_list_without_it() {
+    let (mut view, _) = View::open("/p", None, Some("b".to_owned()), 1);
+    view.on_event(Event::Folders {
+        opening: 1,
+        folders: Vec::new(),
+    });
+    view.on_event(Event::Folders {
+        opening: 1,
+        folders: vec![stat("a", 1)],
+    });
+    assert_eq!(view.selected(), Some(""));
+    view.on_event(Event::Folders {
+        opening: 1,
+        folders: vec![stat("a", 1), stat("b", 1)],
+    });
+    assert_eq!(view.selected(), Some("b"));
+}
+
+#[test]
+fn a_cover_is_looked_for_again_when_the_folder_gains_photos() {
+    use leoht_ui_model::{FolderTree, Sort, TreeView};
+
+    use crate::present::Covers;
+    let view = |a: u64| {
+        let mut view = TreeView::new(FolderTree::build(
+            vec![stat("a", a), stat("b", 1)],
+            "Trip",
+            Sort::default(),
+        ));
+        view.select("");
+        view
+    };
+    let mut covers = Covers::default();
+    let first = covers.ask(&view(1), 5, Sort::default());
+    assert_eq!(first.len(), 2, "one question per source folder");
+    assert!(
+        covers.ask(&view(1), 5, Sort::default()).is_empty(),
+        "asked once"
+    );
+    // The first answer has only an unsupported photo; the folder then gains a drawable one.
+    let mut heic = photo("a/1.heic");
+    heic.placeholder = Some(leoht_ui_model::ErrorKind::Unexpected);
+    covers.arrived("a", &[heic]);
+    assert_eq!(covers.of("a"), None);
+    covers.forget();
+    assert_eq!(covers.ask(&view(2), 5, Sort::default()).len(), 2);
+    covers.arrived("a", &[photo("a/2.jpg")]);
+    assert_eq!(covers.of("a").as_deref(), Some("a/2.jpg"));
+}
+
+#[test]
+fn a_reloaded_web_view_is_told_again_what_is_open() {
+    let (mut view, _) = opened();
+    view.on_event(Event::ScanFinished {
+        opening: 10,
+        photos: 5,
+        damaged: 0,
+    });
+    let again = view.replay();
+    assert!(matches!(again.first(), Some(UiEvent::Opened(_))));
+    assert!(again.iter().any(|e| matches!(e, UiEvent::Tree(_))));
+    assert!(
+        again
+            .iter()
+            .any(|e| matches!(e, UiEvent::Scan(s) if s.done))
+    );
+    assert!(again.iter().any(|e| matches!(e, UiEvent::Folder(_))));
+}

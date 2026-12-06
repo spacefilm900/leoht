@@ -40,7 +40,9 @@ pub const COVER_CANDIDATES: usize = 8;
 pub struct Covers {
     /// Cover photo of each tile (library-relative), by the tile's path; `None` until known.
     by_tile: BTreeMap<String, Option<String>>,
-    /// Which tiles wait for the first photo of which folder.
+    /// Which tiles take their cover from the photos of which folder. Kept after the answer so a
+    /// later answer (the question is asked again when the folder's contents change) replaces
+    /// an earlier one; the backend answers in the order asked, so the last one wins.
     waiting: HashMap<String, Vec<String>>,
 }
 
@@ -79,9 +81,16 @@ impl Covers {
         commands
     }
 
+    /// The folder's contents changed: forget the covers (and what was asked) so the next `ask`
+    /// looks again, e.g. a tile that had only unsupported photos when the scan began.
+    pub fn forget(&mut self) {
+        self.by_tile.clear();
+        self.waiting.clear();
+    }
+
     /// A window for `folder` arrived; true if it was a cover answer (the tiles changed).
     pub fn arrived(&mut self, folder: &str, photos: &[PhotoEntry]) -> bool {
-        let Some(tiles) = self.waiting.remove(folder) else {
+        let Some(tiles) = self.waiting.get(folder).cloned() else {
             return false;
         };
         // The first photo that can be drawn (an iPhone or damaged file would show words).

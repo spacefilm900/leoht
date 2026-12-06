@@ -17,7 +17,8 @@ use crate::dto::UiEvent;
 use crate::layout::{Layout, layout};
 use crate::start::StartInfo;
 
-/// The web view is listening: open the folder asked for at start, if any, and say how to start.
+/// The web view is listening: open the folder asked for at start, if any (once), tell a web
+/// view that reloaded what is already open, and say how to start.
 #[tauri::command]
 pub fn ready(state: State<'_, AppState>) -> StartInfo {
     let start = &state.start;
@@ -28,6 +29,8 @@ pub fn ready(state: State<'_, AppState>) -> StartInfo {
         state
             .bridge
             .open(root, start.cache_dir.clone(), start.select.clone());
+    } else if !first {
+        state.bridge.replay();
     }
     start.info()
 }

@@ -51,7 +51,7 @@ fn two_requests_for_one_photo_share_one_question() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("t.jpg");
     std::fs::write(&file, b"jpeg bytes").unwrap();
-    thumbs.ready("a.jpg", file.to_str().unwrap());
+    thumbs.ready("a.jpg", 256, file.to_str().unwrap());
     let got = got.lock().unwrap();
     assert_eq!(got.len(), 2);
     assert_eq!(
@@ -91,11 +91,80 @@ fn a_photo_that_cannot_be_drawn_gets_words_and_an_unreadable_file_a_bad_answer()
     thumbs.ask(req("a.heic", 1), respond());
     thumbs.placeholder("a.heic", "Can't show this kind of photo".to_owned());
     thumbs.ask(req("b.jpg", 1), respond());
-    thumbs.ready("b.jpg", "/no/such/thumbnail.jpg");
+    thumbs.ready("b.jpg", 256, "/no/such/thumbnail.jpg");
     let got = got.lock().unwrap();
     assert_eq!(
         got[0],
         Reply::Placeholder("Can't show this kind of photo".to_owned())
     );
     assert_eq!(got[1], Reply::Bad);
+}
+
+#[test]
+fn the_same_photo_at_two_sizes_is_two_questions_and_each_gets_its_own_size() {
+    let thumbs = Thumbs::default();
+    let (got, respond) = recorder();
+    let small = thumbs.ask(req("a.jpg", 1), respond());
+    let big = thumbs.ask(
+        Request {
+            edge: 512,
+            ..req("a.jpg", 1)
+        },
+        respond(),
+    );
+    assert!(small.is_some() && big.is_some(), "one question per size");
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("small.jpg");
+    std::fs::write(&file, b"small").unwrap();
+    thumbs.ready("a.jpg", 256, file.to_str().unwrap());
+    assert_eq!(
+        got.lock().unwrap().len(),
+        1,
+        "the 512 request keeps waiting"
+    );
+    assert_eq!(thumbs.waiting(), 1);
+}
+
+#[test]
+fn a_prefetched_photo_that_comes_on_screen_is_asked_again_as_visible() {
+    let thumbs = Thumbs::default();
+    let (_got, respond) = recorder();
+    let prefetch = Request {
+        want: Want::Prefetch,
+        ..req("a.jpg", 1)
+    };
+    assert!(thumbs.ask(prefetch.clone(), respond()).is_some());
+    assert!(
+        thumbs.ask(prefetch, respond()).is_none(),
+        "same priority: shared"
+    );
+    let visible = thumbs.ask(req("a.jpg", 1), respond());
+    assert!(matches!(
+        visible,
+        Some(Command::Thumbnails {
+            want: Want::Visible,
+            ..
+        })
+    ));
+    assert!(
+        thumbs.ask(req("a.jpg", 1), respond()).is_none(),
+        "already visible"
+    );
+}
+
+#[test]
+fn a_placeholder_answers_the_photo_at_every_size() {
+    let thumbs = Thumbs::default();
+    let (got, respond) = recorder();
+    thumbs.ask(req("a.heic", 1), respond());
+    thumbs.ask(
+        Request {
+            edge: 512,
+            ..req("a.heic", 1)
+        },
+        respond(),
+    );
+    thumbs.placeholder("a.heic", "words".to_owned());
+    assert_eq!(got.lock().unwrap().len(), 2);
+    assert_eq!(thumbs.waiting(), 0);
 }

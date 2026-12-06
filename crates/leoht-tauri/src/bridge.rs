@@ -29,6 +29,10 @@ struct Shared {
     sink: Arc<dyn Sink>,
     /// The largest opening or generation handed out so far.
     last: AtomicU64,
+    /// The opening of the folder shown now. Every generation of a later opening is larger than
+    /// it, and every one of an earlier opening smaller, so thumbnail news with a smaller
+    /// generation belongs to a folder that was left (the same path may exist in the new one).
+    opening: AtomicU64,
 }
 
 /// The backend, the view and the thumbnail requests of one window.
@@ -47,6 +51,7 @@ impl Bridge {
             thumbs: Thumbs::default(),
             sink,
             last: AtomicU64::new(0),
+            opening: AtomicU64::new(0),
         });
         let weak = Arc::downgrade(&shared);
         // If the thread cannot start, the window still opens but stays empty; the error goes
@@ -64,13 +69,16 @@ impl Bridge {
 
     /// Opens `root` (a folder on disk), selecting `wanted` (library-relative) once it is found.
     pub fn open(&self, root: &str, cache_dir: Option<String>, wanted: Option<String>) {
+        // The view is installed and its command sent under one lock, so two opens (the startup
+        // one and the folder dialog's) reach the backend in the order they took effect here.
+        // Sending does not block: the backend's command channel is unbounded.
         let mut view = self.shared.lock_view();
         let used = view.as_ref().map_or(0, View::generation);
         let opening = self.shared.last.load(Ordering::SeqCst).max(used) + 1;
         let (fresh, command) = View::open(root, cache_dir, wanted, opening);
         *view = Some(fresh);
-        drop(view);
         self.shared.last.fetch_max(opening, Ordering::SeqCst);
+        self.shared.opening.store(opening, Ordering::SeqCst);
         // Requests from the folder left behind are answered "gone" here; the backend itself
         // forgets its old work when the new folder opens (asking it to cancel before anything
         // is open would be answered "no library open").
@@ -80,6 +88,15 @@ impl Bridge {
             "no request can be newer than a new opening"
         );
         self.shared.backend.send(command);
+        drop(view);
+    }
+
+    /// A web view that reloaded starts empty: tells it again what is open (nothing, if nothing).
+    pub fn replay(&self) {
+        let events = self.shared.lock_view().as_ref().map(View::replay);
+        for event in events.into_iter().flatten() {
+            self.shared.sink.emit(event);
+        }
     }
 
     /// The user selected a folder (in the list, or a subfolder tile).
@@ -155,14 +172,26 @@ impl Shared {
     }
 
     fn on_event(&self, event: Event) {
+        let current = self.opening.load(Ordering::SeqCst);
         match event {
-            Event::ThumbnailReady { path, file, .. } => self.thumbs.ready(&path, &file),
-            Event::ThumbnailPlaceholder { path, kind, .. } => {
+            Event::ThumbnailReady {
+                path,
+                edge,
+                generation,
+                file,
+            } if generation > current => self.thumbs.ready(&path, edge, &file),
+            Event::ThumbnailPlaceholder {
+                path,
+                generation,
+                kind,
+            } if generation > current => {
                 let text = placeholder_text(kind);
                 self.thumbs.placeholder(&path, text.clone());
                 self.sink
                     .emit(UiEvent::Placeholder(PlaceholderNews { path, text }));
             }
+            // News of a folder that was left, whatever its kind.
+            Event::ThumbnailReady { .. } | Event::ThumbnailPlaceholder { .. } => {}
             other => {
                 let out = self.lock_view().as_mut().map(|v| v.on_event(other));
                 if let Some(out) = out {

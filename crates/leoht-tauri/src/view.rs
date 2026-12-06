@@ -6,7 +6,6 @@
 
 use leoht_backend::{Command, Event};
 use leoht_ui_model::strings::{scan_done_status, scan_running_status};
-use leoht_ui_model::tree::diff;
 use leoht_ui_model::{Action, FolderTree, Sort, TreeEffect, TreeView};
 
 use crate::dto::{FolderView, ScanState, TreeRow, UiEvent};
@@ -27,6 +26,8 @@ pub struct View {
     count: Option<usize>,
     /// Cover photos of the subfolder tiles.
     covers: Covers,
+    /// The latest scan news, kept to replay to a web view that reloads.
+    scan: Option<ScanState>,
 }
 
 impl View {
@@ -51,6 +52,7 @@ impl View {
             wanted,
             count: None,
             covers: Covers::default(),
+            scan: None,
         };
         let command = Command::Open {
             root: root.to_owned(),
@@ -81,26 +83,34 @@ impl View {
             }
             Event::Scanning { opening, found, .. } if opening == self.opening => {
                 let found = found as u64;
-                out.ui.push(UiEvent::Scan(ScanState {
-                    done: false,
-                    photos: found,
-                    damaged: 0,
-                    status: scan_running_status(found),
-                }));
+                self.scan_news(
+                    ScanState {
+                        done: false,
+                        photos: found,
+                        damaged: 0,
+                        status: scan_running_status(found),
+                    },
+                    &mut out,
+                );
             }
             Event::ScanFinished {
                 opening,
                 photos,
                 damaged,
             } if opening == self.opening => {
-                out.ui.push(UiEvent::Scan(ScanState {
-                    done: true,
-                    photos,
-                    damaged,
-                    status: scan_done_status(photos),
-                }));
+                self.scan_news(
+                    ScanState {
+                        done: true,
+                        photos,
+                        damaged,
+                        status: scan_done_status(photos),
+                    },
+                    &mut out,
+                );
                 // The last photos were written after the last count was taken: count once more
-                // so the grid's length is the finished scan's, not a batch behind.
+                // so the grid's length is the finished scan's, not a batch behind. A folder not
+                // found by now will not be (as in the egui front end).
+                self.wanted = None;
                 out.commands.extend(self.count_question());
             }
             Event::Folders { opening, folders } if opening == self.opening => {
@@ -192,53 +202,6 @@ impl View {
         out
     }
 
-    fn folders_changed(&mut self, tree: FolderTree, out: &mut Out) {
-        let Some(view) = self.tree.as_mut() else {
-            let mut view = TreeView::new(tree);
-            let first = self
-                .wanted
-                .clone()
-                .filter(|w| view.tree().contains(w))
-                .unwrap_or_default();
-            let selected = view.select(&first) == TreeEffect::Selected;
-            self.tree = Some(view);
-            out.ui.push(self.tree_event());
-            if selected {
-                self.selection_changed(out);
-            }
-            return;
-        };
-        let before = view.selected().and_then(|s| view.tree().node(s)).cloned();
-        view.apply(&diff(view.tree(), &tree));
-        let wanted_found = self
-            .wanted
-            .as_ref()
-            .is_some_and(|w| view.tree().contains(w));
-        if wanted_found && let Some(wanted) = self.wanted.take() {
-            view.select(&wanted);
-        }
-        if view.selected().is_none() {
-            // Nothing selected yet (the first list was empty): select as on the first list.
-            let first = self.wanted.take().filter(|w| view.tree().contains(w));
-            view.select(&first.unwrap_or_default());
-        }
-        let after = view.selected().and_then(|s| view.tree().node(s)).cloned();
-        out.ui.push(self.tree_event());
-        match (before, after) {
-            (Some(b), Some(a)) if b.path == a.path => {
-                // Same folder, new contents: count again (same view, so pages stay valid only
-                // until the new count arrives) and refresh the tiles.
-                if b != a {
-                    self.count = None;
-                    out.commands.extend(self.count_question());
-                    self.ask_covers(out);
-                    out.ui.extend(self.folder_view().map(UiEvent::Folder));
-                }
-            }
-            _ => self.selection_changed(out),
-        }
-    }
-
     /// A new folder is selected: a new generation, so answers for the old one are dropped.
     fn selection_changed(&mut self, out: &mut Out) {
         self.generation += 1;
@@ -282,6 +245,11 @@ impl View {
         }
     }
 
+    fn scan_news(&mut self, state: ScanState, out: &mut Out) {
+        self.scan = Some(state.clone());
+        out.ui.push(UiEvent::Scan(state));
+    }
+
     fn tree_event(&self) -> UiEvent {
         let rows = self.tree.as_ref().map(TreeView::rows).unwrap_or_default();
         UiEvent::Tree(rows.into_iter().map(TreeRow::from).collect())
@@ -296,6 +264,9 @@ impl View {
         )
     }
 }
+
+mod folders;
+mod replay;
 
 #[cfg(test)]
 #[path = "view_tests.rs"]

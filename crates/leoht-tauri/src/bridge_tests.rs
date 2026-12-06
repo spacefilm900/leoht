@@ -107,3 +107,46 @@ fn a_generated_library_opens_shows_tiles_rows_and_serves_a_thumbnail() {
         other => panic!("expected a picture, got {other:?}"),
     }
 }
+
+#[test]
+fn thumbnail_news_from_a_folder_that_was_left_is_ignored() {
+    let (tx, events) = channel();
+    let bridge = Bridge::start(Arc::new(Recorder(Mutex::new(tx))));
+    // Nothing needs to open: only the routing is tested. Opening 5 is "now".
+    bridge
+        .shared
+        .opening
+        .store(5, std::sync::atomic::Ordering::SeqCst);
+    let got = Arc::new(Mutex::new(Vec::new()));
+    let respond = |got: &Arc<Mutex<Vec<Reply>>>| -> crate::thumbs::Respond {
+        let got = Arc::clone(got);
+        Box::new(move |r| got.lock().unwrap().push(r))
+    };
+    let request = |generation| Request {
+        path: "x.jpg".to_owned(),
+        edge: 256,
+        generation,
+        want: Want::Visible,
+    };
+    // Library B (opening 5) waits for x.jpg; a late answer from library A (generation 3)
+    // for a photo with the same path must not complete B's request.
+    let _ = bridge.shared.thumbs.ask(request(6), respond(&got));
+    bridge
+        .shared
+        .on_event(leoht_backend::Event::ThumbnailPlaceholder {
+            path: "x.jpg".to_owned(),
+            generation: 3,
+            kind: leoht_ui_model::ErrorKind::Unexpected,
+        });
+    assert!(got.lock().unwrap().is_empty());
+    assert!(events.try_recv().is_err(), "and the web view hears nothing");
+    // The answer for the current opening is delivered.
+    bridge
+        .shared
+        .on_event(leoht_backend::Event::ThumbnailPlaceholder {
+            path: "x.jpg".to_owned(),
+            generation: 6,
+            kind: leoht_ui_model::ErrorKind::Unexpected,
+        });
+    assert_eq!(got.lock().unwrap().len(), 1);
+}

@@ -1,8 +1,7 @@
 //! What the app was asked to do at start: a folder to open, a folder in it to select, and the
 //! benchmark mode used by CI. Read once from the command line and environment, as plain data.
 
-use std::path::PathBuf;
-
+use camino::Utf8PathBuf;
 use serde::Serialize;
 
 /// The start-up request.
@@ -15,13 +14,13 @@ pub struct StartOptions {
     /// Where working files go (`LEOHT_CACHE_DIR`); `None` lets the backend choose.
     pub cache_dir: Option<String>,
     /// Benchmark mode: write the report here and quit (`LEOHT_BENCH_OUT`).
-    pub bench_out: Option<PathBuf>,
+    pub bench_out: Option<Utf8PathBuf>,
     /// Benchmark: seconds of scrolling (`LEOHT_BENCH_SCROLL_SECONDS`, default 20).
     pub bench_scroll_seconds: u32,
     /// Colour check: the folder of test pictures to show as they are (`LEOHT_COLOUR_DIR`).
-    pub colour_dir: Option<PathBuf>,
+    pub colour_dir: Option<Utf8PathBuf>,
     /// Colour check: where the web view's pixel readings are written (`LEOHT_COLOUR_OUT`).
-    pub colour_out: Option<PathBuf>,
+    pub colour_out: Option<Utf8PathBuf>,
     /// Process start, milliseconds since the Unix epoch.
     pub started_ms: u64,
 }
@@ -61,12 +60,12 @@ impl StartOptions {
             open,
             select: env("LEOHT_SELECT"),
             cache_dir: env("LEOHT_CACHE_DIR"),
-            bench_out: env("LEOHT_BENCH_OUT").map(PathBuf::from),
+            bench_out: env("LEOHT_BENCH_OUT").map(Utf8PathBuf::from),
             bench_scroll_seconds: env("LEOHT_BENCH_SCROLL_SECONDS")
                 .and_then(|s| s.parse().ok())
                 .unwrap_or(20),
-            colour_dir: env("LEOHT_COLOUR_DIR").map(PathBuf::from),
-            colour_out: env("LEOHT_COLOUR_OUT").map(PathBuf::from),
+            colour_dir: env("LEOHT_COLOUR_DIR").map(Utf8PathBuf::from),
+            colour_out: env("LEOHT_COLOUR_OUT").map(Utf8PathBuf::from),
             started_ms,
         }
     }
