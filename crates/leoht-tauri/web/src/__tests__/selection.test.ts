@@ -7,7 +7,9 @@ describe("arrow keys in the grid", () => {
     expect(step(9, "right", 4, 10)).toBe(9);
     expect(step(0, "left", 4, 10)).toBe(0);
     expect(step(5, "down", 4, 10)).toBe(9);
-    expect(step(7, "down", 4, 10)).toBe(7);
+    expect(step(7, "down", 4, 10)).toBe(9); // partial last row: lands on the last photo
+    expect(step(9, "down", 4, 10)).toBe(9);
+    expect(step(8, "down", 4, 10)).toBe(8);
     expect(step(5, "up", 4, 10)).toBe(1);
     expect(step(1, "up", 4, 10)).toBe(1);
     expect(step(4, "first", 4, 10)).toBe(0);

@@ -37,7 +37,10 @@ export function Sidebar({ rows, library }: SidebarProps) {
   // Keep keyboard focus on the selected folder when the list has focus.
   useEffect(() => {
     const list = tree.current;
-    if (!list || !list.contains(document.activeElement)) return;
+    // Focus in the list moves with the selection; so does focus that fell to the page when the
+    // focused folder disappeared. Focus on another control stays where it is.
+    const active = document.activeElement;
+    if (!list || !(list.contains(active) || active === document.body)) return;
     list.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
   }, [selected?.path]);
 

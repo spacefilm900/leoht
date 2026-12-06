@@ -47,6 +47,15 @@ describe("the folder list", () => {
     expect(document.activeElement).toBe(screen.getAllByRole("treeitem")[1]);
   });
 
+  it("gives focus back to the selected folder when the focused one disappears", () => {
+    const { rerender } = render(<Sidebar rows={rows} library="x" />);
+    (document.activeElement as HTMLElement).blur(); // what removing the focused element does
+    expect(document.activeElement).toBe(document.body);
+    const moved = rows.map((r) => ({ ...r, selected: r.path === "" }));
+    rerender(<Sidebar rows={moved} library="x" />);
+    expect(document.activeElement).toBe(screen.getAllByRole("treeitem")[0]);
+  });
+
   it("sends the arrow keys and clicks to the Rust side", () => {
     render(<Sidebar rows={rows} library="x" />);
     const tree = screen.getByRole("tree");
@@ -82,6 +91,18 @@ describe("subfolder tiles (UX-006)", () => {
     expect(screen.getByRole("button", { name: "Hvar, 1 photo" })).toBeTruthy();
     fireEvent.click(split);
     expect(calls).toEqual([["selectFolder", "Split"]]);
+  });
+});
+
+describe("subfolder tile covers", () => {
+  it("fall back to the folder picture for a failed URL only", () => {
+    const { rerender, container } = render(<SubfolderTiles folder={parent} edge={256} />);
+    const img = container.querySelector("img")!;
+    fireEvent.error(img);
+    expect(container.querySelector("img")).toBeNull();
+    // The same photo asked again in a newer view (another generation) is tried again.
+    rerender(<SubfolderTiles folder={{ ...parent, generation: 4 }} edge={256} />);
+    expect(container.querySelector("img")).not.toBeNull();
   });
 });
 
@@ -138,6 +159,37 @@ describe("the photo grid", () => {
     expect(sel.cursor).toBe(9);
     press("a", { metaKey: true });
     expect(sel.items.size).toBe(10);
-    expect(screen.getByRole("grid").getAttribute("aria-activedescendant")).toBe("photo-9");
+    // jsdom has no layout, so no rows are drawn: the grid then names no cell (a reference to a
+    // cell that is not in the page would point at nothing).
+    expect(screen.getByRole("grid").getAttribute("aria-activedescendant")).toBeNull();
+  });
+
+  it("names the cursor's cell only when that cell is drawn", () => {
+    const rect = { width: 600, height: 400, x: 0, y: 0, top: 0, left: 0, right: 600, bottom: 400, toJSON() {} };
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(rect as DOMRect),
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(400),
+      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(600),
+    ];
+    const layout = { columns: 4, rows: 25_000, cell: 150, gap: 8, rowPitch: 180, contentHeight: 4_500_000, edge: 256 };
+    const folder: FolderView = { ...parent, path: "Split", name: "Split", count: 100_000, subfolders: [] };
+    const props = { folder, count: 100_000, layout, pages: new Map(), placeholders: new Map(), onNeed: () => {}, scrollRef: { current: null }, onSelection: () => {} };
+    const shown = { items: new Set([0]), anchor: 0, cursor: 0 };
+    const { rerender } = render(<Grid {...props} selection={shown} />);
+    const id = screen.getByRole("grid").getAttribute("aria-activedescendant");
+    if (id) expect(document.getElementById(id)).not.toBeNull();
+    // The cursor on the last photo of a 100,000-photo folder: far from the rows drawn.
+    rerender(<Grid {...props} selection={{ items: new Set(), anchor: 0, cursor: 99_999 }} />);
+    expect(screen.getByRole("grid").getAttribute("aria-activedescendant")).toBeNull();
+    spies.forEach((s) => s.mockRestore());
+  });
+
+  it("End on a fresh grid goes to the last photo", () => {
+    const layout = { columns: 4, rows: 3, cell: 150, gap: 8, rowPitch: 180, contentHeight: 532, edge: 256 };
+    const folder: FolderView = { ...parent, path: "Split", name: "Split", count: 10, subfolders: [] };
+    let sel = emptySelection;
+    render(<Grid folder={folder} count={10} layout={layout} pages={new Map()} placeholders={new Map()} onNeed={() => {}} scrollRef={{ current: null }} selection={sel} onSelection={(s) => (sel = s)} />);
+    fireEvent.keyDown(screen.getByRole("grid"), { key: "End" });
+    expect(sel.cursor).toBe(9);
   });
 });

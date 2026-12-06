@@ -13,7 +13,8 @@ export interface SubfolderTilesProps {
 
 export function SubfolderTiles({ folder, edge }: SubfolderTilesProps) {
   const n = folder.subfolders.length;
-  // A cover that will not load falls back to the folder picture, never a broken image.
+  // A cover URL that will not load falls back to the folder picture, never a broken image. The
+  // URL carries the generation and size, so a later try of the same photo is not blocked.
   const [broken, setBroken] = useState<Set<string>>(new Set());
   return (
     <section className="subfolders" aria-label={`Folders in ${folder.name}`}>
@@ -21,7 +22,9 @@ export function SubfolderTiles({ folder, edge }: SubfolderTilesProps) {
         {`The photos in ${folder.name} are in ${n === 1 ? "1 folder" : `${count(n)} folders`}. Choose one to see its photos.`}
       </p>
       <ul className="subfolder-grid" role="list">
-        {folder.subfolders.map((tile) => (
+        {folder.subfolders.map((tile) => {
+          const url = tile.cover ? thumbUrl(tile.cover, edge, folder.generation) : null;
+          return (
           <li key={tile.path}>
             <button
               type="button"
@@ -30,13 +33,13 @@ export function SubfolderTiles({ folder, edge }: SubfolderTilesProps) {
               onClick={() => void api.selectFolder(tile.path)}
             >
               <span className="subfolder-cover">
-                {tile.cover && !broken.has(tile.cover) ? (
+                {url && !broken.has(url) ? (
                   <img
-                    src={thumbUrl(tile.cover, edge, folder.generation)}
+                    src={url}
                     alt=""
                     decoding="async"
                     draggable={false}
-                    onError={() => setBroken((b) => new Set(b).add(tile.cover ?? ""))}
+                    onError={() => setBroken((b) => new Set(b).add(url))}
                   />
                 ) : (
                   <span className="folder-glyph" aria-hidden="true" />
@@ -46,7 +49,8 @@ export function SubfolderTiles({ folder, edge }: SubfolderTilesProps) {
               <span className="subfolder-count">{photos(tile.total)}</span>
             </button>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </section>
   );

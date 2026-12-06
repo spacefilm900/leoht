@@ -64,8 +64,9 @@ export function Grid(props: GridProps) {
   const seenLast = Math.floor((top + height) / layout.rowPitch);
 
   const move = (how: Step, extend: boolean) => {
-    // The first key press lands on the first photo; later ones move the cursor.
-    const next = selection.cursor === null ? 0 : step(selection.cursor, how, columns, count);
+    // The first key press lands on the first photo (the last, for End); later ones move the cursor.
+    const next =
+      selection.cursor === null ? (how === "last" ? Math.max(0, count - 1) : 0) : step(selection.cursor, how, columns, count);
     onSelection(choose(selection, next, { extend }));
     rows.scrollToIndex(Math.floor(next / columns), { align: "auto" });
   };
@@ -80,7 +81,10 @@ export function Grid(props: GridProps) {
     }
   };
 
-  const cursorId = selection.cursor !== null ? `photo-${selection.cursor}` : undefined;
+  // Only name the cursor's cell while it is drawn: the grid draws the rows in view, and Command-A
+  // puts the cursor on the last photo without scrolling to it.
+  const cursorRow = selection.cursor !== null ? Math.floor(selection.cursor / columns) : -1;
+  const cursorId = items.some((r) => r.index === cursorRow) ? `photo-${selection.cursor}` : undefined;
   return (
     <div
       ref={scrollRef}

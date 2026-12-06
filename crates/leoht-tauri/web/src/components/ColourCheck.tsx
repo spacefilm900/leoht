@@ -35,7 +35,7 @@ function report(names: string[], readings: Reading[]) {
     displayP3: window.matchMedia("(color-gamut: p3)").matches,
     devicePixelRatio: window.devicePixelRatio,
     screenWidth: window.screen.width,
-    rects: names.map((n) => ({ name: n, ...rectOf(document.querySelector(`[data-colour="${n}"]`)) })),
+    rects: names.map((n) => ({ name: n, ...rectOf(document.querySelector(`[data-colour="${CSS.escape(n)}"]`)) })),
     thumbs: [...document.querySelectorAll(".cell")].map((c) => ({
       name: c.getAttribute("aria-label") ?? "",
       ...rectOf(c.querySelector(".thumb img")),
@@ -46,6 +46,14 @@ function report(names: string[], readings: Reading[]) {
 
 export function ColourCheck({ names }: { names: string[] }) {
   const [readings, setReadings] = useState<Reading[]>([]);
+  const record = (name: string, rgb: Reading["rgb"]) => {
+    setReadings((all) => {
+      const next = [...all.filter((r) => r.name !== name), { name, rgb }];
+      // Once all are drawn, wait a moment for the grid's thumbnails too, then report.
+      if (next.length === names.length) window.setTimeout(() => report(names, next), 4000);
+      return next;
+    });
+  };
   const loaded = (name: string, img: HTMLImageElement) => {
     let rgb: Reading["rgb"] = null;
     try {
@@ -53,12 +61,7 @@ export function ColourCheck({ names }: { names: string[] }) {
     } catch {
       rgb = null; // a canvas the page may not read back: reported as unknown
     }
-    setReadings((all) => {
-      const next = [...all.filter((r) => r.name !== name), { name, rgb }];
-      // Once all are drawn, wait a moment for the grid's thumbnails too, then report.
-      if (next.length === names.length) window.setTimeout(() => report(names, next), 4000);
-      return next;
-    });
+    record(name, rgb);
   };
   return (
     <aside className="colour-check" aria-label="Colour check">
@@ -72,6 +75,7 @@ export function ColourCheck({ names }: { names: string[] }) {
             height={SIZE}
             alt={`Colour test ${name}`}
             onLoad={(e) => loaded(name, e.currentTarget)}
+            onError={() => record(name, null)}
           />
           <figcaption>
             {name}

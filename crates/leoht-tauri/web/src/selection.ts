@@ -17,7 +17,10 @@ export function step(index: number, how: Step, columns: number, count: number): 
     case "up":
       return at - cols >= 0 ? at - cols : at;
     case "down":
-      return at + cols <= last ? at + cols : at;
+      if (at + cols <= last) return at + cols;
+      // A partial last row: from a column it lacks, go to the last photo (as the model does);
+      // already on the last row, stay.
+      return Math.floor(at / cols) < Math.floor(last / cols) ? last : at;
     case "first":
       return 0;
     case "last":
