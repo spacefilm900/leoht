@@ -8,15 +8,17 @@ Needs: a Mac with Apple silicon (M1 or newer) and macOS 15 or newer. Nothing to 
 
 Start (copy this whole line into Terminal and press Return):
 
-    APP="$(find ~/Downloads -maxdepth 3 -name Leoht.app -print -quit)" && echo "$APP" && xattr -dr com.apple.quarantine "$APP" && open "$APP"
+    APP="$(find ~/Downloads -maxdepth 3 -name Leoht.app -print)"; COUNT=$(printf '%s\n' "$APP" | grep -c .); if [ "$COUNT" -eq 1 ]; then echo "$APP" && xattr -dr com.apple.quarantine "$APP" && open "$APP"; elif [ "$COUNT" -eq 0 ]; then echo "Leoht.app was not found in Downloads"; else echo "More than one Leoht.app found:"; printf '%s\n' "$APP"; echo "Drag the old folder to the Bin and try again, or open the one you want."; fi
 
 That line finds Leoht.app in your Downloads folder, even if the zip unpacked under a
-slightly different name (for example "leoht-trial 2"). It prints the path it found, then
-tells macOS you trust it (this is an unsigned early build, so macOS would otherwise block
-it) and opens the app. It only touches that app. After the first time you can open
-Leoht.app with a double-click.
+slightly different name (for example "leoht-trial 2"). If it finds exactly one copy, it
+prints the path, tells macOS you trust it (this is an unsigned early build, so macOS
+would otherwise block it) and opens the app. It only touches that app. If it finds more
+than one, it lists them and does not open any, so an old copy cannot be launched by
+mistake: drag the old folder to the Bin and paste the line again. After the first
+successful start you can open Leoht.app with a double-click.
 
-If Terminal prints a blank line, the app is not in Downloads: type
+If Terminal says Leoht.app was not found, it is not in Downloads: type
 `xattr -dr com.apple.quarantine ` (with a space after it), drag Leoht.app from Finder into
 Terminal, press Return, then double-click Leoht.app.
 
@@ -35,7 +37,9 @@ Everything Leoht writes (its catalogue, the small pictures, your settings) goes 
 Feedback: write your answers on the trial issue on GitHub (the link is in the chat), and
 paste the text from Help > Copy trial details there.
 
-Remove it completely: quit Leoht, then delete this folder (drag "leoht-trial" to the Bin).
+Remove it completely: quit Leoht, then delete the folder that contains the Leoht.app you
+opened (often called "leoht-trial"; it may be "leoht-trial 2" if the zip unpacked under
+that name). Drag that folder to the Bin.
 macOS also keeps the window position for Leoht; to remove that too, paste this into
 Terminal: rm -rf ~/Library/Saved\ Application\ State/dev.leoht.trial.savedState
 

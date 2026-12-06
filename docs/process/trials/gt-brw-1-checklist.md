@@ -7,12 +7,12 @@ About 10 minutes. You need a Mac with Apple silicon (M1 or newer), macOS 15 or n
 
 ## Get it and start it (T1, T2, T4)
 1. **Download:** click [leoht-trial-macos-arm64.zip](https://github.com/spacefilm900/leoht/releases/download/trial-gt-brw-1/leoht-trial-macos-arm64.zip). If Downloads shows the zip rather than a folder, double-click the zip.
-   If you still have a **leoht-trial** folder from an earlier *app* trial, drag that old folder to the Bin first, so the start line cannot pick the old copy of Leoht.app.
+   If you still have a **leoht-trial** folder from an earlier *app* trial, drag that old folder to the Bin first. If two copies are left, the start line will list them and will not open either.
 2. **Start:** open Terminal, paste this whole line and press Return:
 
-   `APP="$(find ~/Downloads -maxdepth 3 -name Leoht.app -print -quit)" && echo "$APP" && xattr -dr com.apple.quarantine "$APP" && open "$APP"`
+   `APP="$(find ~/Downloads -maxdepth 3 -name Leoht.app -print)"; COUNT=$(printf '%s\n' "$APP" | grep -c .); if [ "$COUNT" -eq 1 ]; then echo "$APP" && xattr -dr com.apple.quarantine "$APP" && open "$APP"; elif [ "$COUNT" -eq 0 ]; then echo "Leoht.app was not found in Downloads"; else echo "More than one Leoht.app found:"; printf '%s\n' "$APP"; echo "Drag the old folder to the Bin and try again, or open the one you want."; fi`
 
-   (The line finds Leoht.app in Downloads even if the zip unpacked under a slightly different name, such as **leoht-trial 2**. It prints the path it found, then tells macOS you trust this unsigned build. After this, a double-click on Leoht.app is enough. If Terminal prints a blank line, the app is not in Downloads: see the README.)
+   (The line finds Leoht.app in Downloads even if the zip unpacked under a slightly different name, such as **leoht-trial 2**. If it finds exactly one copy, it prints the path and tells macOS you trust this unsigned build. If it finds more than one, it lists them and does not open any: drag the old folder to the Bin and paste the line again. After a successful start, a double-click on Leoht.app is enough. If Terminal says Leoht.app was not found, see the README.)
    A window opens with **Choose a folder…** and **Try the sample photos**. *Could you tell what to do?* (yes / mostly / no)
 
 ## What to try (T3, T5, T6, T8)
@@ -37,7 +37,7 @@ For each step, please also say: **could you tell what to do without help?** (yes
 Feedback goes in our chat; I log it on this issue.
 
 ## Remove it (T9)
-Quit Leoht, then drag the **leoht-trial** folder to the Bin. That removes everything Leoht made (its working files are in `leoht-trial/data`). macOS may also keep a small window-state file; to remove that too, paste: `rm -rf ~/Library/Saved\ Application\ State/dev.leoht.trial.savedState`
+Quit Leoht, then drag the extracted folder that contains the Leoht.app you opened to the Bin (often **leoht-trial**; it may be **leoht-trial 2** if the zip unpacked under that name). That removes everything Leoht made (its working files are in a `data` folder inside it). macOS may also keep a small window-state file; to remove that too, paste: `rm -rf ~/Library/Saved\ Application\ State/dev.leoht.trial.savedState`
 
 ## Known limits of this build
 No large view yet (double-click does nothing), no selecting of several photos, no editing. Changes on disk appear when you reopen Leoht. Up to roughly 20,000 photos in one folder tree is comfortable in this first version.

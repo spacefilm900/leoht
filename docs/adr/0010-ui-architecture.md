@@ -138,8 +138,8 @@ Last folder, scroll anchor (a path), tile size, panel state and sort order are w
 
 ### 10. Trial builds (extends ADR-0008, which covers command-line trials only)
 * The trial is `leoht-trial-macos-arm64.zip` holding `Leoht.app` (arm64 only, minimum system 15.0), `samples/` (generated JPEG and PNG, two damaged on purpose) and a short README; one folder to get, one folder to delete.
-* **Unsigned build with a one-line step, for Keith's trials only:** `APP="$(find ~/Downloads -maxdepth 3 -name Leoht.app -print -quit)" && echo "$APP" && xattr -dr com.apple.quarantine "$APP" && open "$APP"`.
-  (Updated 2026-12-06 after the Gt-BRW-1 trial, UX-011: the line finds `Leoht.app` under Downloads rather than assuming the folder is named `leoht-trial`.)
+* **Unsigned build with a one-line step, for Keith's trials only:** `APP="$(find ~/Downloads -maxdepth 3 -name Leoht.app -print)"; COUNT=$(printf '%s\n' "$APP" | grep -c .); if [ "$COUNT" -eq 1 ]; then echo "$APP" && xattr -dr com.apple.quarantine "$APP" && open "$APP"; elif [ "$COUNT" -eq 0 ]; then echo "Leoht.app was not found in Downloads"; else echo "More than one Leoht.app found:"; printf '%s\n' "$APP"; echo "Drag the old folder to the Bin and try again, or open the one you want."; fi`.
+  (Updated 2026-12-06 after the Gt-BRW-1 trial, UX-011: the line finds `Leoht.app` under Downloads rather than assuming the folder is named `leoht-trial`, and does not open anything if more than one copy is present.)
   The build is ad-hoc signed (an Apple Silicon requirement that needs no developer account; **unverified** until the rehearsal checks it). Developer ID signing and notarisation stay required before anyone else tries it.
 * **Reading Keith's own folder:** the app opens photos read-only and writes nothing beside them. It records size and modification time of every file in the chosen folder when it
   opens it and compares them when it quits, and the "Copy trial details" menu item (T7) includes that result. The samples additionally get the full byte-hash check in CI (T5).
