@@ -42,8 +42,7 @@ on run
       set frontmost to true
       delay 1
       set t0 to name of window 1
-      key code 48 -- Tab: into the folder list
-      delay 0.7
+      -- The folder list has the focus when a library opens (Sidebar.tsx).
       key code 125 -- Down
       delay 1.2
       set t1 to name of window 1

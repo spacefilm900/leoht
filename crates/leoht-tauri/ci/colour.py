@@ -4,7 +4,7 @@ make <dir>: writes srgb.png and p3.png, 96x96, one flat colour (191, 89, 77) eac
 macOS's own sRGB and Display P3 profiles. The same numbers mean different colours: shown
 correctly, the P3 one is more saturated. A viewer that ignores profiles shows them identical.
 
-check <screenshot in sRGB> <app report json> <refs dir> <out json>: samples the centre of each
+check <screenshot in sRGB> <app report json> <refs dir> <out json> <window position file>: samples the centre of each
 picture (originals in the colour panel, and the engine's thumbnails in the grid) in the
 screenshot and compares it with sips's conversion of the same file to sRGB (what Preview does).
 """
@@ -36,17 +36,23 @@ def reference(refs: Path, name: str) -> list[int]:
     return list(Image.open(refs / f"ref-{name}").convert("RGB").getpixel((48, 48)))
 
 
-def sample(shot: Image.Image, report: dict, rect: dict) -> list[int]:
-    win = report["window"]
+def sample(shot: Image.Image, report: dict, origin: tuple[float, float], rect: dict) -> list[int]:
     scale = shot.width / report.get("screenWidth", shot.width / report["devicePixelRatio"])
-    x = (win["screenX"] + rect["x"] + rect["w"] / 2) * scale
-    y = (win["screenY"] + rect["y"] + rect["h"] / 2) * scale
+    x = (origin[0] + rect["x"] + rect["w"] / 2) * scale
+    y = (origin[1] + rect["y"] + rect["h"] / 2) * scale
     return list(shot.convert("RGB").getpixel((int(x), int(y))))
 
 
-def check(shot_path: Path, report_path: Path, refs: Path, out: Path) -> None:
+def window_origin(position_file: Path) -> tuple[float, float]:
+    """The window's top left in points, as System Events reported it ("0, 25")."""
+    numbers = [float(n) for n in position_file.read_text().replace(",", " ").split()[:2]]
+    return numbers[0], numbers[1]
+
+
+def check(shot_path: Path, report_path: Path, refs: Path, out: Path, position_file: Path) -> None:
     shot = Image.open(shot_path)
     report = json.loads(report_path.read_text())
+    origin = window_origin(position_file)
     rows = []
     for kind, rects in (("original", report.get("rects", [])), ("thumbnail", report.get("thumbs", []))):
         for rect in rects:
@@ -54,7 +60,7 @@ def check(shot_path: Path, report_path: Path, refs: Path, out: Path) -> None:
             if "w" not in rect or not name.endswith(".png"):
                 continue
             want = reference(refs, name)
-            got = sample(shot, report, rect)
+            got = sample(shot, report, origin, rect)
             diff = max(abs(a - b) for a, b in zip(want, got))
             rows.append({"kind": kind, "name": name, "expected_srgb": want, "screen_srgb": got,
                          "max_diff": diff, "pass": diff <= TOLERANCE})
@@ -77,4 +83,4 @@ if __name__ == "__main__":
     if sys.argv[1] == "make":
         make(Path(sys.argv[2]))
     else:
-        check(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), Path(sys.argv[5]))
+        check(*(Path(a) for a in sys.argv[2:7]))

@@ -16,10 +16,15 @@ LEOHT_CACHE_DIR="$T/cache" LEOHT_OPEN="$T/library" LEOHT_COLOUR_DIR="$T/pictures
 pid=$!
 sleep 20
 screencapture -x "$OUT/screen-colour.png" || echo "screencapture: exit $?"
+# Where the window is on screen (the page's own screenX/screenY are not in screen coordinates
+# in WKWebView). The title bar overlays the page, so the page starts at the window's top left.
+osascript -e 'tell application "System Events" to tell process "leoht-tauri" to get position of window 1' \
+  > "$OUT/window-position.txt" 2>&1 || true
+cat "$OUT/window-position.txt"
 kill $pid 2>/dev/null; wait $pid 2>/dev/null
 sips -g profile "$OUT/screen-colour.png" | tee "$OUT/screen-profile.txt"
 sips -m "/System/Library/ColorSync/Profiles/sRGB Profile.icc" "$OUT/screen-colour.png" \
   --out "$T/screen-srgb.png" > /dev/null
 system_profiler SPDisplaysDataType > "$OUT/display.txt" 2>&1 || true
-"$PY" "$HERE/colour.py" check "$T/screen-srgb.png" "$OUT/colour-report.json" "$T" "$OUT/colour.json" \
+"$PY" "$HERE/colour.py" check "$T/screen-srgb.png" "$OUT/colour-report.json" "$T" "$OUT/colour.json" "$OUT/window-position.txt" \
   | tee "$OUT/colour.txt"

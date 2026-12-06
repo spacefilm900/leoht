@@ -7,7 +7,7 @@ set -uo pipefail
 TAURI=$1
 EGUI=$2
 XTASK=$3
-OUT=$4
+OUT=$(mkdir -p "$4" && cd "$4" && pwd)   # absolute: the apps below may run elsewhere
 T=${RUNNER_TEMP:-/tmp}/lm9
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT" "$T"
@@ -25,7 +25,7 @@ for i in 1 2 3; do
   rm -rf "$T/cache"
   LEOHT_CACHE_DIR="$T/cache" LEOHT_OPEN="$T/lib2411" LEOHT_SELECT=$SEL \
     LEOHT_BENCH_OUT="$OUT/first-tauri-$i.json" LEOHT_BENCH_SCROLL_SECONDS=4 \
-    limit 300 "$TAURI" > "$OUT/first-tauri-$i.log" 2>&1 || echo "tauri run $i: exit $?"
+    limit 300 "$TAURI" < /dev/null > "$OUT/first-tauri-$i.log" 2>&1; echo "tauri run $i: exit $?"
   rm -rf "$T/cache"
   start=$(now_ms)
   LEOHT_CACHE_DIR="$T/cache" LEOHT_SAMPLES_DIR="$T/lib2411" limit 300 "$EGUI" --smoke \
@@ -37,7 +37,7 @@ echo "== gate 1: scrolling 100,000 photos"
 rm -rf "$T/cache100k"
 LEOHT_CACHE_DIR="$T/cache100k" LEOHT_OPEN="$T/lib100k" LEOHT_SELECT=$SEL \
   LEOHT_BENCH_OUT="$OUT/scroll-100k.json" LEOHT_BENCH_SCROLL_SECONDS=20 \
-  limit 900 "$TAURI" > "$OUT/scroll-100k.log" 2>&1 || echo "scroll run: exit $?"
+  limit 900 "$TAURI" < /dev/null > "$OUT/scroll-100k.log" 2>&1; echo "scroll run: exit $?"; ls -la "$OUT"
 
 echo "== gate 6: idle memory (2,411 photos open, 30 s after start, warm cache)"
 webkit_kb() { ps -axo rss=,comm= | awk '/com.apple.WebKit/ {s += $1} END {print s + 0}'; }

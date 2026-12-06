@@ -42,6 +42,11 @@ describe("the folder list", () => {
     expect(items.map((i) => i.tabIndex)).toEqual([-1, 0]);
   });
 
+  it("puts keyboard focus on the selected folder when a library opens", () => {
+    render(<Sidebar rows={rows} library="x" />);
+    expect(document.activeElement).toBe(screen.getAllByRole("treeitem")[1]);
+  });
+
   it("sends the arrow keys and clicks to the Rust side", () => {
     render(<Sidebar rows={rows} library="x" />);
     const tree = screen.getByRole("tree");

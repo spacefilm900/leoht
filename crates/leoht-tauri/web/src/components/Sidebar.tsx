@@ -22,6 +22,17 @@ export interface SidebarProps {
 export function Sidebar({ rows, library }: SidebarProps) {
   const tree = useRef<HTMLUListElement>(null);
   const selected = rows.find((r) => r.selected);
+  const focusedOnce = useRef(false);
+
+  // A keyboard user starts in the folder list: focus the selected folder when the first one is
+  // selected, unless focus is already somewhere (a click, or a text field).
+  useEffect(() => {
+    if (focusedOnce.current || !selected) return;
+    focusedOnce.current = true;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    tree.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  }, [selected]);
 
   // Keep keyboard focus on the selected folder when the list has focus.
   useEffect(() => {
