@@ -92,6 +92,8 @@ export function runBench(start: StartInfo, live: () => Live): void {
   const settled = () => {
     const { state, scroll } = live();
     if (!scroll || !state.scan?.done) return false;
+    // The grid has its final length: the count taken after the scan finished has arrived.
+    if (state.folder && state.folder.subfolders.length === 0 && state.folder.count !== state.folder.total) return false;
     const s = onScreen(scroll);
     return s.tiles > 0 && s.drawn === s.tiles;
   };
