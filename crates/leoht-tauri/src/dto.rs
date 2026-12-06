@@ -6,8 +6,6 @@
 use leoht_ui_model::{ErrorKind, Str};
 use serde::Serialize;
 
-use crate::names::display_name;
-
 /// One line of the folder list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -31,7 +29,7 @@ pub struct TreeRow {
 impl From<leoht_ui_model::tree::Row> for TreeRow {
     fn from(row: leoht_ui_model::tree::Row) -> Self {
         Self {
-            name: display_name(&row.name),
+            name: row.name, // the model's rows already carry the display name
             path: row.path,
             depth: row.depth,
             total: row.total,

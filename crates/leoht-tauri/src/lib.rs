@@ -15,7 +15,6 @@ pub mod colour;
 mod commands;
 pub mod dto;
 pub mod layout;
-pub mod names;
 pub mod present;
 pub mod start;
 pub mod thumbs;

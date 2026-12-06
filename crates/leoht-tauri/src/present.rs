@@ -5,10 +5,9 @@ use std::collections::{BTreeMap, HashMap};
 
 use leoht_backend::Command;
 use leoht_ui_model::strings::photo_count;
-use leoht_ui_model::{FolderTree, PhotoEntry, Sort, TreeView};
+use leoht_ui_model::{FolderTree, PhotoEntry, Sort, TreeView, display_folder_name};
 
 use crate::dto::{FolderView, Photo, Rows, SubfolderTile, UiEvent, placeholder_text};
-use crate::names::display_name;
 
 /// What a change produced: news for the web view and questions for the backend.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -120,7 +119,7 @@ pub fn rows_dto(generation: u64, start: usize, photos: Vec<PhotoEntry>) -> Rows 
         photos: photos
             .into_iter()
             .map(|p| Photo {
-                name: display_name(&p.name),
+                name: p.name, // as stored, as in the egui front end
                 placeholder: p.placeholder.map(placeholder_text),
                 path: p.path,
             })
@@ -147,7 +146,7 @@ pub fn folder_view(
             .filter_map(|c| tree.node(c))
             .map(|c| SubfolderTile {
                 path: c.path.clone(),
-                name: display_name(&c.name),
+                name: display_folder_name(&c.name),
                 total: c.total,
                 cover: covers.of(&c.path),
             })
@@ -158,7 +157,7 @@ pub fn folder_view(
     Some(FolderView {
         generation,
         path: path.to_owned(),
-        name: display_name(&node.name),
+        name: display_folder_name(&node.name),
         count,
         total: node.total,
         subfolders,

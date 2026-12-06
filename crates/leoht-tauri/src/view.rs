@@ -6,10 +6,9 @@
 
 use leoht_backend::{Command, Event};
 use leoht_ui_model::strings::{scan_done_status, scan_running_status};
-use leoht_ui_model::{Action, FolderTree, Sort, TreeEffect, TreeView};
+use leoht_ui_model::{Action, FolderTree, Sort, TreeEffect, TreeView, display_folder_name};
 
 use crate::dto::{FolderView, ScanState, TreeRow, UiEvent};
-use crate::names::display_name;
 pub use crate::present::Out;
 use crate::present::{self, Covers};
 
@@ -79,7 +78,8 @@ impl View {
         let mut out = Out::default();
         match event {
             Event::Opened { opening, .. } if opening == self.opening => {
-                out.ui.push(UiEvent::Opened(display_name(&self.root_name)));
+                out.ui
+                    .push(UiEvent::Opened(display_folder_name(&self.root_name)));
             }
             Event::Scanning { opening, found, .. } if opening == self.opening => {
                 let found = found as u64;
