@@ -32,9 +32,23 @@ it on a real Mac (GitHub's macOS arm64 runners).
 3. Electron (rejected without a proof: it ships its own Chromium, about 10x the download and
    memory, and a Node.js process next to the Rust engine).
 
+## Evidence (from the proof; details and run links in the spike report)
+* Scrolling 100,000 photos: smooth at normal fast scrolling (median frame 17 ms on most runs),
+  not at 12,000 pt/s; 161 page elements whatever the size.
+* First thumbnails: slower than egui (about 2 to 3 s against 0.55 s for egui's windowless smoke run);
+  mostly web-view start-up.
+* Colour: the web view colour-manages correctly; the engine's thumbnails drop the ICC profile (an
+  engine fault, same in egui; fix plan in the report).
+* Keyboard and accessibility tree: pass. Licences: pass with the five flags below.
+* Size: app 12.8 MB, zip 5.0 MB; memory about 2.4 times egui's (74 to 78 MB against 30 to 33 MB).
+
 ## Decision (proposed)
-Choose option 2 if the proof's gates pass (see the spike report), because it gives the look Keith
-wants on all three platforms from one code base while the engine stays Rust and tested.
+Recommendation: **go, conditionally**. Choose option 2 if Keith accepts three costs: slower
+start-up (seconds, not tens of seconds), about twice the memory, and the five MPL-2.0 flags below;
+and if the engine fixes the thumbnail colour profile first (small engine PR, plan in the report),
+because otherwise the nicer UI would show wide-gamut photos wrongly. It gives the look Keith wants
+on all three platforms from one code base while the engine stays Rust and tested. If those costs
+are not acceptable, ADR-0010 stands unchanged.
 
 ### Key decisions
 * **Where state lives.** All routing and state stay in Rust (`crates/leoht-tauri`: `Bridge`,
@@ -55,11 +69,20 @@ wants on all three platforms from one code base while the engine stays Rust and 
   `macOSPrivateApi`, a private Apple API that the Mac App Store rejects. The window uses an overlay
   title bar instead. Revisit if Tauri gains a public API for it.
 * **Licences.** The shipped JavaScript is all permissive (checked in CI by
-  `scripts/check-licenses.mjs`). Five Rust crates are MPL-2.0 (weak, file-level copyleft):
-  cssparser, cssparser-macros, selectors and dtoa-short run only at build time (Tauri's code
-  generator), and option-ext is compiled in (via `dirs`). They are listed as exceptions in
-  `deny.toml`, marked "pending Keith's decision". MPL-2.0 allows use in closed or commercial
-  products if the MPL files themselves stay open, so this is a flag, not a blocker.
+  `scripts/check-licenses.mjs`). Five Rust crates are MPL-2.0 (weak, file-level copyleft: changes
+  to those files must be published; use inside closed or commercial products is allowed). They are
+  listed as exceptions in `deny.toml`, marked "pending Keith's decision":
+
+  | Crate | Why it is in the build | Where it runs |
+  |---|---|---|
+  | `cssparser` 0.38 | Tauri's build step parses the app's HTML to inject its script and security rules (via `dom_query` in `tauri-utils`, used by `tauri-build` and the `tauri-codegen` macro) | build time only (not found in the finished program) |
+  | `cssparser-macros` 0.7 | a procedural macro of `cssparser` | build time only |
+  | `selectors` 0.41 | CSS selector matching for the same `dom_query` | build time only |
+  | `dtoa-short` 0.3 | number printing inside `cssparser` | build time only |
+  | `option-ext` 0.2 | a tiny `Option` helper used by `dirs-sys`, which Tauri uses to find the standard folders (app data, cache) | compiled into the app |
+
+  Only `option-ext` ships. Replacing it would mean patching `dirs-sys`, so the ask is: accept it
+  (MPL permits it) or stop the proof there. The four build-time crates do not ship.
 
 ## Consequences
 * Good: a far nicer UI for the same effort; one UI for every platform; web skills and tools
