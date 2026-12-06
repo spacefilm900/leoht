@@ -99,6 +99,9 @@ impl View {
                     damaged,
                     status: scan_done_status(photos),
                 }));
+                // The last photos were written after the last count was taken: count once more
+                // so the grid's length is the finished scan's, not a batch behind.
+                out.commands.extend(self.count_question());
             }
             Event::Folders { opening, folders } if opening == self.opening => {
                 let tree = FolderTree::build(folders, &self.root_name, self.sort);

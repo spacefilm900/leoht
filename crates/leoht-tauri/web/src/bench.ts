@@ -79,9 +79,15 @@ async function scrollPass(scroll: HTMLElement, seconds: number, pxPerSecond: num
   return { pxPerSecond, seconds, frameMs: summary(intervals), drawnShareAvg: avg, endScrollTop: scroll.scrollTop };
 }
 
-/** Starts the benchmark; returns the function to call when a thumbnail is drawn. */
-export function runBench(start: StartInfo, live: () => Live): () => void {
-  let firstThumbMs: number | null = null;
+let firstThumbAt: number | null = null;
+
+/** Call when a thumbnail is drawn: remembers when the first one was (even before the bench starts). */
+export function noteThumbDrawn(): void {
+  firstThumbAt ??= Date.now();
+}
+
+/** Starts the benchmark. */
+export function runBench(start: StartInfo, live: () => Live): void {
   const since = () => Date.now() - start.startedMs;
   const settled = () => {
     const { state, scroll } = live();
@@ -100,9 +106,10 @@ export function runBench(start: StartInfo, live: () => Live): () => void {
       report.gridMs = ok ? since() : null;
       report.settled = await until(settled, 300_000);
       report.settledMs = since();
-      report.firstThumbMs = firstThumbMs;
+      report.firstThumbMs = firstThumbAt === null ? null : firstThumbAt - start.startedMs;
       const { state, layout, scroll } = live();
       report.photos = state.folder?.count;
+      report.scanPhotos = state.scan?.photos;
       report.layout = layout;
       if (scroll) {
         const secs = Math.max(2, start.benchScrollSeconds / 2);
@@ -122,7 +129,4 @@ export function runBench(start: StartInfo, live: () => Live): () => void {
     }
     await api.benchReport(report);
   })();
-  return () => {
-    if (firstThumbMs === null) firstThumbMs = since();
-  };
 }

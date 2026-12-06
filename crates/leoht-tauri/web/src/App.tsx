@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api } from "./api";
-import { runBench } from "./bench";
+import { noteThumbDrawn, runBench } from "./bench";
 import { ColourCheck } from "./components/ColourCheck";
 import { Grid, PAD } from "./components/Grid";
 import { Sidebar } from "./components/Sidebar";
@@ -62,9 +62,8 @@ export function App() {
   // The benchmark reads the latest state through this, not a stale copy.
   const latest = useRef({ state, layout, scroll: scroll.current });
   latest.current = { state, layout, scroll: scroll.current };
-  const thumbLoaded = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
-    if (start?.bench) thumbLoaded.current = runBench(start, () => latest.current);
+    if (start?.bench) runBench(start, () => latest.current);
   }, [start]);
 
   // Command-plus and Command-minus change the photo size, as in the egui app.
@@ -102,7 +101,7 @@ export function App() {
               selection={selection}
               onSelection={setSelection}
               onNeed={onNeed}
-              onThumbLoad={() => thumbLoaded.current?.()}
+              onThumbLoad={noteThumbDrawn}
               scrollRef={scroll}
             />
           )}

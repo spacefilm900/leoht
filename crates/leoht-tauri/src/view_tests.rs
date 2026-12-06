@@ -209,3 +209,21 @@ fn an_empty_first_list_still_selects_the_top_folder_once_photos_appear() {
     assert_eq!(view.selected(), Some(""));
     assert_eq!(folder_events(&out).len(), 1);
 }
+
+#[test]
+fn a_finished_scan_counts_the_selected_folder_again() {
+    let (mut view, _) = opened();
+    let generation = view.generation();
+    let out = view.on_event(Event::ScanFinished {
+        opening: 10,
+        photos: 5,
+        damaged: 0,
+    });
+    assert_eq!(
+        out.commands,
+        vec![Command::Count {
+            folder: String::new(),
+            generation
+        }]
+    );
+}
