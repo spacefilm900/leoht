@@ -9,7 +9,7 @@ Copy this into the trial issue and fill it in. It exists to keep trials very eas
 
 **Needs:** a Mac with Apple silicon. No Rust, no Xcode, no building.
 
-**First launch:** `<one line, for example the right-click "Open" step if the build is unsigned>`
+**First launch:** `APP="$(find ~/Downloads -maxdepth 3 -name Leoht.app -print)"; COUNT=$(printf '%s\n' "$APP" | grep -c .); if [ "$COUNT" -eq 1 ]; then echo "$APP" && xattr -dr com.apple.quarantine "$APP" && open "$APP"; elif [ "$COUNT" -eq 0 ]; then echo "Leoht.app was not found in Downloads"; else echo "More than one Leoht.app found:"; printf '%s\n' "$APP"; echo "Drag the old folder to the Bin and try again, or open the one you want."; fi`
 
 **Photos:** `<bundled samples open automatically>` or `<choose any folder with Open Folder>`. Your original photos are not
 changed by this trial: `<read-only / works on copies>`.

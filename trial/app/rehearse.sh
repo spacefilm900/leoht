@@ -56,23 +56,83 @@ if [ "$(uname -s)" = Darwin ]; then
     else
         row "ad-hoc signature valid after unzip" FAIL "$(cat "$WORK/cs")"
     fi
-    # The README's own first-launch line, with only its `open` part replaced by the smoke run.
-    readme_line=$(sed -n 's/^ *\(xattr -dr com.apple.quarantine .* && open .*\)$/\1/p' "$TRIAL/README.txt" 2>/dev/null | head -1)
-    first_part=${readme_line%% && open *}
-    opened=${readme_line##* && open }
+    # The README's first-launch line (UX-011): finds Leoht.app under Downloads, then
+    # clears quarantine and opens it only when exactly one copy is present. `open` is
+    # replaced with `true` so a headless runner does not launch the window; the smoke
+    # run below is the stand-in for that part.
+    readme_line=$(grep -F 'find ~/Downloads -maxdepth 3 -name Leoht.app' "$TRIAL/README.txt" 2>/dev/null | head -1 | sed 's/^ *//')
+    run_line=$(printf '%s' "$readme_line" | sed 's/ && open "\$APP"/ \&\& true/')
+    line_ok=0
+    case "$readme_line" in
+        *'find ~/Downloads -maxdepth 3 -name Leoht.app'*'COUNT='*'xattr -dr com.apple.quarantine "$APP"'*'open "$APP"'*'More than one Leoht.app found'*)
+            line_ok=1
+            ;;
+    esac
     if [ "${marked:-0}" != 1 ]; then
         row "README xattr line" FAIL "not tried: there was no quarantine mark to remove"
     elif [ -z "$readme_line" ]; then
         row "README xattr line" FAIL "no first-launch line in README.txt"
-    elif [ "$first_part" != "xattr -dr com.apple.quarantine ~/Downloads/leoht-trial" ] \
-        || [ "$opened" != "~/Downloads/leoht-trial/Leoht.app" ]; then
+    elif [ "$line_ok" != 1 ]; then
         row "README xattr line" FAIL "unexpected line: $readme_line"
-    elif HOME="$HOME_DIR" sh -c "$first_part"; then
+    elif found=$(HOME="$HOME_DIR" sh -c "$run_line"); then
         left=$(xattr -lr "$TRIAL" 2>/dev/null | grep -c quarantine)
-        [ "$left" = 0 ] && row "README xattr line" PASS "\`$first_part\`: no quarantine mark left" \
-            || row "README xattr line" FAIL "$left marks left"
+        if [ "$found" = "$TRIAL/Leoht.app" ] && [ "$left" = 0 ]; then
+            row "README xattr line" PASS "found $found; no quarantine mark left"
+        else
+            row "README xattr line" FAIL "found '$found'; $left marks left"
+        fi
     else
-        row "README xattr line" FAIL "xattr failed"
+        row "README xattr line" FAIL "start line failed"
+    fi
+    # UX-011: macOS Archive Utility may unpack as "leoht-trial 2". The same line must
+    # still find Leoht.app. Restore the original folder name afterwards so later
+    # checks (samples, data dir, smoke) keep their usual paths.
+    RENAMED="$HOME_DIR/Downloads/leoht-trial 2"
+    if [ "${marked:-0}" = 1 ] && [ "$line_ok" = 1 ] && [ -d "$TRIAL" ]; then
+        mv "$TRIAL" "$RENAMED"
+        if xattr -w com.apple.quarantine "0081;00000000;Safari;" "$RENAMED/Leoht.app" 2>"$WORK/qa2" \
+            && found=$(HOME="$HOME_DIR" sh -c "$run_line"); then
+            left=$(xattr -lr "$RENAMED" 2>/dev/null | grep -c quarantine)
+            if [ "$found" = "$RENAMED/Leoht.app" ] && [ "$left" = 0 ]; then
+                row "start line finds a renamed unzip folder" PASS "found $found; no quarantine mark left"
+            else
+                row "start line finds a renamed unzip folder" FAIL "found '$found'; $left marks left"
+            fi
+        else
+            row "start line finds a renamed unzip folder" FAIL "start line failed: $(cat "$WORK/qa2" 2>/dev/null)"
+        fi
+        if [ -d "$RENAMED" ] && [ ! -d "$TRIAL" ]; then
+            mv "$RENAMED" "$TRIAL"
+        fi
+    else
+        row "start line finds a renamed unzip folder" FAIL "not tried: the README line did not run first"
+    fi
+    # Two copies must not open or clear either: list both and stop.
+    if [ "${marked:-0}" = 1 ] && [ "$line_ok" = 1 ] && [ -d "$TRIAL" ]; then
+        mkdir -p "$RENAMED"
+        cp -R "$TRIAL/Leoht.app" "$RENAMED/"
+        if xattr -w com.apple.quarantine "0081;00000000;Safari;" "$TRIAL/Leoht.app" 2>"$WORK/qa3" \
+            && xattr -w com.apple.quarantine "0081;00000000;Safari;" "$RENAMED/Leoht.app" 2>>"$WORK/qa3" \
+            && out=$(HOME="$HOME_DIR" sh -c "$run_line"); then
+            left_trial=$(xattr -lr "$TRIAL/Leoht.app" 2>/dev/null | grep -c quarantine)
+            left_extra=$(xattr -lr "$RENAMED/Leoht.app" 2>/dev/null | grep -c quarantine)
+            if printf '%s\n' "$out" | grep -q "More than one Leoht.app found" \
+                && printf '%s\n' "$out" | grep -Fq "$TRIAL/Leoht.app" \
+                && printf '%s\n' "$out" | grep -Fq "$RENAMED/Leoht.app" \
+                && [ "$left_trial" != 0 ] && [ "$left_extra" != 0 ]; then
+                row "start line refuses two copies" PASS "listed both; neither quarantine mark removed"
+            else
+                row "start line refuses two copies" FAIL "out='$out'; marks $left_trial $left_extra"
+            fi
+        else
+            row "start line refuses two copies" FAIL "start line failed: $(cat "$WORK/qa3" 2>/dev/null)"
+        fi
+        rm -rf "$RENAMED"
+        # The two-copy test re-quarantined the original app; clear it again so later
+        # steps match a successful first launch.
+        xattr -dr com.apple.quarantine "$TRIAL/Leoht.app" 2>/dev/null || true
+    else
+        row "start line refuses two copies" FAIL "not tried: the README line did not run first"
     fi
 else
     row "arm64, minimum system, signature, xattr" "NOT TESTED" "not on macOS"

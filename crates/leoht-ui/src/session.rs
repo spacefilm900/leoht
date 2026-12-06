@@ -12,7 +12,9 @@ mod state;
 use leoht_ui_model::tree::diff;
 
 use crate::photos::FolderPhotos;
-use leoht_ui_model::{Action, ErrorKind, FolderTree, Sort, Str, TreeEffect, TreeView};
+use leoht_ui_model::{
+    Action, ErrorKind, FolderTree, Sort, Str, TreeEffect, TreeView, display_folder_name,
+};
 use state::{Failure, first_with_photos, opening_of};
 pub use state::{Scan, View};
 
@@ -193,7 +195,7 @@ impl Session {
             return View::FolderEmpty;
         }
         View::Folder {
-            name: node.name.clone(),
+            name: display_folder_name(&node.name),
             photos: self
                 .count
                 .unwrap_or_else(|| usize::try_from(node.direct).unwrap_or(usize::MAX)),

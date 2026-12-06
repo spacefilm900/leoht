@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 
 use super::{FolderTree, TreeDelta, parent};
 use crate::actions::Action;
+use crate::display::display_folder_name;
 use crate::sort::Sort;
 use crate::strings::Str;
 
@@ -98,7 +99,7 @@ impl TreeView {
         let expanded = self.is_expanded(path) && !node.children.is_empty();
         rows.push(Row {
             path: node.path.clone(),
-            name: node.name.clone(),
+            name: display_folder_name(&node.name),
             depth,
             total: node.total,
             has_children: !node.children.is_empty(),
