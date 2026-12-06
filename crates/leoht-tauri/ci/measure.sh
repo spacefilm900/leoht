@@ -11,7 +11,8 @@ OUT=$(mkdir -p "$4" && cd "$4" && pwd)   # absolute: the apps below may run else
 T=${RUNNER_TEMP:-/tmp}/lm9
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT" "$T"
-limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+# The block form of exec: a lone argument containing a space ("Leoht React.app") would otherwise be split by perl and fail silently.
+limit() { perl -e 'alarm shift; exec { $ARGV[0] } @ARGV or die "cannot run $ARGV[0]: $!"' "$@"; }
 now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
 SEL=year-2000/folder-00000
 

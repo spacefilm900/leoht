@@ -5,7 +5,8 @@
 # Usage: a11y.sh <out dir>
 set -uo pipefail
 OUT=$1
-limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+# The block form of exec: a lone argument containing a space ("Leoht React.app") would otherwise be split by perl and fail silently.
+limit() { perl -e 'alarm shift; exec { $ARGV[0] } @ARGV or die "cannot run $ARGV[0]: $!"' "$@"; }
 cat > "$OUT/ax.applescript" <<'APPLESCRIPT'
 on run
   set counts to {}
