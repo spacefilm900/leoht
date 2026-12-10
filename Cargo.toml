@@ -43,7 +43,7 @@ tracing = "0.1"                    # structured logging in library crates (no pr
 tracing-subscriber = { version = "0.3", features = ["env-filter"] } # log output for the CLI binary only
 
 # --- user interface (ADR-0010; only crates/leoht-ui may depend on it) ---
-eframe = { version = "0.37", default-features = false } # egui application shell; needs Rust 1.95, so leoht-ui sets its own rust-version
+eframe = { version = "0.38", default-features = false } # egui application shell; needs Rust 1.95, so leoht-ui sets its own rust-version
 
 # --- dev / test ---
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] } # benchmarks (scan/catalog baselines)
